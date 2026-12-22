@@ -6,6 +6,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
 using ZonkGame.Auth.Models;
 using ZonkGame.Auth.Service.Interfaces;
+using ZonkGameCore.ApiUtils;
 using ZonkGameCore.ApiUtils.Requests;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -24,6 +25,7 @@ namespace ZonkGame.Auth.Controllers
         /// <returns>Access token</returns>
         [HttpPost("token")]
         [AllowAnonymous]
+        [RawResponse]
         public async Task<IActionResult> Token()
         {
             var request = HttpContext.GetOpenIddictServerRequest()

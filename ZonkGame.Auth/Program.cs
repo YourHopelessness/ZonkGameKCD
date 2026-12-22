@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
+using OpenIddict.Validation.AspNetCore;
 using System.Reflection;
 using ZonkGame.Auth.Models;
 using ZonkGame.Auth.Service.Interfaces;
@@ -42,7 +44,9 @@ internal class Program
 
         builder.Services.AddOpenApi();
         builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddSwaggerGen();
+        var publicAddress = builder.Configuration.GetPublicAuthAddress();
+        builder.Services.AddZonkSwagger("Zonk authorization", publicAddress, publicAddress);
+        builder.Services.AddCors();
 
         // Add repositories
         builder.Services.AddScoped<IRoleRepository, RoleRepository>();
@@ -55,6 +59,13 @@ internal class Program
                .AddIdentity<ApplicationUser, IdentityRole>()
                .AddEntityFrameworkStores<AuthContext>()
                .AddDefaultTokenProviders();
+
+        // Identity checks cookies by default, but users come with a token
+        builder.Services.Configure<AuthenticationOptions>(options =>
+        {
+            options.DefaultAuthenticateScheme = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme;
+        });
 
         // Register OpenIdDict for the authorization
         builder.Services.AddOpenIddict()
@@ -107,8 +118,9 @@ internal class Program
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
+            // The Swagger page is opened from the game API
+            app.UseCors(policy => policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
             app.UseSwagger();
-            app.UseSwaggerUI();
         }
         
         app.UseHttpsRedirection();

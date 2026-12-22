@@ -100,7 +100,9 @@ namespace ZonkGameCore.ApiUtils
             context.Response.ContentType = "application/json";
             context.Response.StatusCode = (int)status;
 
-            await JsonSerializer.SerializeAsync(context.Response.Body, wrapped);
+            var isRaw = context.GetEndpoint()?.Metadata.GetMetadata<RawResponseAttribute>() is not null;
+
+            await JsonSerializer.SerializeAsync(context.Response.Body, isRaw ? resultData : wrapped);
            
         }
     }

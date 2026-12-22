@@ -10,6 +10,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="10.0.16" />
     <PackageReference Include="OpenIddict.Validation.AspNetCore" Version="7.10.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.3.1" />
   </ItemGroup>
 
   <ItemGroup>

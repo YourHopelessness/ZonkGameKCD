@@ -96,7 +96,7 @@ internal class Program
 
         builder.Services.AddControllers();
         builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddSwaggerGen();
+        builder.Services.AddZonkSwagger("Zonk game", builder.Configuration.GetPublicAuthAddress());
 
         // Add resourse updater
         ResourceUpdater.RegisterResorceUpdater(
@@ -111,7 +111,17 @@ internal class Program
         {
             // Swagger for dev
             app.UseSwagger();
-            app.UseSwaggerUI();
+            app.UseSwaggerUI(options =>
+            {
+                // One page for both services
+                options.SwaggerEndpoint("/swagger/v1/swagger.json", "Game");
+                options.SwaggerEndpoint(
+                    $"{app.Configuration.GetPublicAuthAddress()}/swagger/v1/swagger.json", "Authorization");
+                options.EnablePersistAuthorization();
+                // The login form always adds client credentials, but the client here is anonymous
+                options.UseRequestInterceptor(
+                    "(request) => { if (request.url.endsWith('/auth/token')) { delete request.headers.Authorization; } return request; }");
+            });
         }
 
         app.UseHttpsRedirection();

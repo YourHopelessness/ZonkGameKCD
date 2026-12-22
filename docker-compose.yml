@@ -53,7 +53,6 @@ services:
     volumes:
       - ./ZonkGame.AI/models:/app/models:ro
 
-  # http://localhost:5093/swagger
   auth:
     build:
       context: .
@@ -73,8 +72,9 @@ services:
       AuthConfiguration__AllowHttp: "true"
       AuthConfiguration__Issuer: http://auth:8080/
       ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
+      ExternalApiConfiguration__AuthApi__AuthApiPublicAddress: http://localhost:5093
 
-  # http://localhost:5218/swagger
+  # Swagger of both services: http://localhost:5218/swagger
   api:
     build:
       context: .
@@ -101,6 +101,7 @@ services:
       GameZonkConfiguration__DbConnection: Host=postgres;Port=5432;Database=zonk_game;Username=zonk_admin;Password=admin123
       GameZonkConfiguration__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=zonk_admin;Password=admin123
       ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
+      ExternalApiConfiguration__AuthApi__AuthApiPublicAddress: http://localhost:5093
 
 networks:
   backend:
