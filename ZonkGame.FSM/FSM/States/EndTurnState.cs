@@ -15,16 +15,19 @@ namespace ZonkGameCore.FSM.States
 
             await _observer.EndTurn();
 
+            // The points are already in the general account
+            _fsm.GameContext.CurrentPlayer.TurnScore = 0;
+
+            // The first player to reach the target wins at once: the opponent could not change the result anyway
+            if (_fsm.GameContext.CurrentPlayer.TotalScore >= _fsm.GameContext.TargetScore)
+            {
+                _fsm.TransitionTo<GameOverState>();
+
+                return new StateResponseModel();
+            }
+
             if (_fsm.GameContext.CurrentPlayer.TurnsCount == _fsm.GameContext.GetOpponentPlayer().TurnsCount)
             {
-                // Checking for the end of the game
-                if (_fsm.GameContext.Players.Any(p => p.TotalScore >= _fsm.GameContext.TargetScore))
-                {
-                    // The game is over, one of the players has reached the target account
-                    _fsm.TransitionTo<GameOverState>();
-
-                    return new StateResponseModel();
-                }
                 _fsm.RoundCount++;
             }
 

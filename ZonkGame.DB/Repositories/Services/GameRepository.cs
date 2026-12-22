@@ -158,14 +158,26 @@ namespace ZonkGame.DB.Repositories.Services
         }
 
         /// <summary>
-        /// Gets a player by name.
+        /// Gets a player by name among the players of one type.
         /// </summary>
         /// <param name="playerName">Name of the player</param>
+        /// <param name="playerType">Type of the player</param>
         /// <returns>Player or null</returns>
-        public async Task<Player?> GetPlayerByNameAsync(string playerName)
+        public async Task<Player?> GetPlayerByNameAsync(string playerName, PlayerTypeEnum playerType)
         {
             return await DbContext.Players
-                .FirstOrDefaultAsync(x => x.PlayerName == playerName);
+                .FirstOrDefaultAsync(x => x.PlayerName == playerName && x.PlayerType == playerType);
+        }
+
+        /// <summary>
+        /// Gets the player of a user.
+        /// </summary>
+        /// <param name="userId">User identifier</param>
+        /// <returns>Player or null</returns>
+        public async Task<Player?> GetPlayerByUserIdAsync(Guid userId)
+        {
+            return await DbContext.Players
+                .FirstOrDefaultAsync(x => x.UserId == userId);
         }
 
         /// <summary>

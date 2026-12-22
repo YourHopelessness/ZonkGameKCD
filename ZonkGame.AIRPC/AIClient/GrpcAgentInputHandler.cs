@@ -9,6 +9,9 @@ namespace ZonkGameAI.RPC.AIClient
 {
     public class GrpcAgentInputHandler(GrpcChannel channel, DifficultyEnum difficulty) : IInputAsyncHandler
     {
+        /// <summary>The model answers in milliseconds, a longer wait means that the service hangs</summary>
+        private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+
         private readonly ZonkService.ZonkServiceClient _serviceClient =
             new(channel);
 
@@ -22,7 +25,8 @@ namespace ZonkGameAI.RPC.AIClient
         public async Task<IEnumerable<int>?> HandleSelectDiceInputAsync(IEnumerable<int> roll, TurnInfo turn, Guid gameid, Guid playerId)
         {
             var response = await _serviceClient.GetSelectedDicesAsync(
-                new SelectedDicesRequest { GameId = gameid.ToString(), Dices = { roll }, Turn = CreateTurnState(turn) });
+                new SelectedDicesRequest { GameId = gameid.ToString(), Dices = { roll }, Turn = CreateTurnState(turn) },
+                deadline: DateTime.UtcNow + _timeout);
 
             return response.Dices.ToArray();
         }
@@ -37,7 +41,8 @@ namespace ZonkGameAI.RPC.AIClient
         public async Task<bool?> HandleShouldContinueGameInputAsync(TurnInfo turn, Guid gameid, Guid playerId)
         {
             var response = await _serviceClient.GetContinuationDecisionAsync(
-                new ContinuationDecisionRequest { GameId = gameid.ToString(), Turn = CreateTurnState(turn) });
+                new ContinuationDecisionRequest { GameId = gameid.ToString(), Turn = CreateTurnState(turn) },
+                deadline: DateTime.UtcNow + _timeout);
 
             return response.ContinueGame;
         }

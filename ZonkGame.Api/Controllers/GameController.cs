@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using ZonkGame.DB.Enum;
 using ZonkGameApi.Request;
 using ZonkGameApi.Services;
 using ZonkGameRedis.Services;
@@ -47,6 +48,11 @@ namespace ZonkGameApi.Controllers
                 if (fsmCached.IsGameOver)
                 {
                     return BadRequest("The game is already over, create a new");
+                }
+
+                if (fsmCached.GameContext.Players.Any(p => p.PlayerType == PlayerTypeEnum.RealPlayer))
+                {
+                    return BadRequest("A game with a person goes forward by itself, use the Play methods");
                 }
 
                 var newState = await _gameService.MakeStep(gameId, fsmCached);

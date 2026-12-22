@@ -34,8 +34,8 @@ Policy = Callable[[TurnView, tuple[int, ...]], Decision]
 class Game:
     """State of the game.
 
-    The game ends as soon as a player takes enough points. The server lets the other player
-    finish the round first, but the winner is the same: it never changes after that moment.
+    The game ends as soon as a player takes enough points,
+    the same as on the server.
     """
 
     target: int

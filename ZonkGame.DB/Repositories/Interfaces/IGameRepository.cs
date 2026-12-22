@@ -28,8 +28,11 @@ namespace ZonkGame.DB.Repositories.Interfaces
         /// <summary>Obtaining a player by identifier</summary>
         Task<Player?> GetPlayerAsync(Guid playerId);
 
-        /// <summary>Obtaining a player by name</summary>
-        Task<Player?> GetPlayerByNameAsync(string playerName);
+        /// <summary>Obtaining a player by name among the players of one type</summary>
+        Task<Player?> GetPlayerByNameAsync(string playerName, PlayerTypeEnum playerType);
+
+        /// <summary>Obtaining the player of a user</summary>
+        Task<Player?> GetPlayerByUserIdAsync(Guid userId);
 
         /// <summary>Creation or updating the player</summary>
         Task<Player> CreateOrUpdatePlayerAsync(Player player);

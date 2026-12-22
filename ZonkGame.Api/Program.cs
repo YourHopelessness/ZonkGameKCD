@@ -18,6 +18,7 @@ using ZonkGameCore.Observer;
 using ZonkGameCore.Utils.Resource;
 using ZonkGameRedis;
 using ZonkGameRedis.Services;
+using ZonkGameSignalR.Play;
 
 internal class Program
 {
@@ -66,10 +67,11 @@ internal class Program
 
         // Register signalr hub
         builder.Services.AddSignalR();
-        builder.Services.AddSingleton<ZonkGameHub>();
 
         // Register services
         builder.Services.AddScoped<IGameService, GameService>();
+        builder.Services.AddScoped<IPlayService, PlayService>();
+        builder.Services.AddSingleton<GameLocks>();
         builder.Services.AddSingleton<IGameHostedService, GameHostedService>();
         builder.Services.AddHostedService(sp => (GameHostedService)sp.GetRequiredService<IGameHostedService>());
 
@@ -129,7 +131,10 @@ internal class Program
         app.UseAuthorization();
         app.MapHub<ZonkGameHub>("/gamehub");
         app.MapControllers();
-        app.UseMiddleware<ApiResponseMiddleware>();
+        // The hub writes its own protocol, its answers must not be wrapped
+        app.UseWhen(
+            context => !context.Request.Path.StartsWithSegments("/gamehub"),
+            branch => branch.UseMiddleware<ApiResponseMiddleware>());
 
         // Apply migrations
         using (var scope = app.Services.CreateScope())

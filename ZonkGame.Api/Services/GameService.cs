@@ -1,17 +1,17 @@
+using System.Net;
 using ZonkGame.DB.Entites.Zonk;
 using ZonkGame.DB.Enum;
 using ZonkGame.DB.Repositories.Interfaces;
 using ZonkGameAI.RPC;
 using ZonkGameAI.RPC.AIClient;
-using ZonkGameApi.Hubs;
 using ZonkGameApi.Request;
 using ZonkGameApi.Response;
+using ZonkGameCore.Exceptions;
 using ZonkGameCore.FSM;
 using ZonkGameCore.InputHandler;
 using ZonkGameCore.Model;
 using ZonkGameCore.Observer;
 using ZonkGameRedis.Services;
-using ZonkGameSignalR.InputHandler;
 
 namespace ZonkGameApi.Services
 {
@@ -50,24 +50,26 @@ namespace ZonkGameApi.Services
     public class GameService(
         IGrpcChannelSingletone channel,
         IGameStateStore cache,
-        ZonkGameHub zonkGameHub,
         IGameRepository repository,
         ILoggerFactory factory,
         BaseObserver baseObserver) : IGameService
     {
         private readonly ILogger<GameService> _logger = factory.CreateLogger<GameService>();
         private readonly IGrpcChannelSingletone _channel = channel;
-        private readonly ZonkGameHub _hub = zonkGameHub;
         private readonly IGameStateStore _cache = cache;
         private readonly IGameRepository _repository = repository;
 
         public async Task<CurrentStateResponse> CreateGame(GameCreationRequest request)
         {
+            if (request.Players.Any(p => p.Type == PlayerTypeEnum.RealPlayer))
+                throw new RequestErrorException(HttpStatusCode.BadRequest,
+                    "A game with a person is created by /Play/NewGame");
+
             var game = new ZonkStateMachine(baseObserver);
             List<InputPlayerModel> players = [];
             foreach (var player in request.Players)
             {
-                var existingPlayer = await _repository.GetPlayerByNameAsync(player.Name)
+                var existingPlayer = await _repository.GetPlayerByNameAsync(player.Name, player.Type)
                     ?? await _repository.CreateOrUpdatePlayerAsync(new Player
                     {
                         Id = Guid.NewGuid(),
@@ -79,7 +81,6 @@ namespace ZonkGameApi.Services
                        existingPlayer.PlayerName,
                        existingPlayer.PlayerType == PlayerTypeEnum.AIAgent
                             ? new GrpcAgentInputHandler(_channel.GetChannel(), player.Difficulty) // gRPC calls with agent
-                            : existingPlayer.PlayerType == PlayerTypeEnum.RealPlayer ? new SignalRInputHandler(_hub) // Signalr interaction
                             : new RestInputHandler(),
                         existingPlayer.PlayerType,
                         existingPlayer.Id,

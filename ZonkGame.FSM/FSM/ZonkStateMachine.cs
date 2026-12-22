@@ -131,5 +131,8 @@ namespace ZonkGameCore.FSM
         }
 
         public string GetStateName() => _state.GetStateName();
+
+        /// <summary>Type of the state that the next step will handle</summary>
+        public Type CurrentStateType => _state.GetType();
     }
 }

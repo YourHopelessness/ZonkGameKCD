@@ -1,0 +1,81 @@
+using ZonkGameCore.Context;
+using ZonkGameCore.FSM.States;
+using ZonkGameCore.Model;
+
+namespace ZonkGameCore.FSM
+{
+    /// <summary>
+    /// Plays the game forward until a person has to decide something or the game is over
+    /// </summary>
+    public static class GameRunner
+    {
+        /// <summary>
+        /// Makes steps one by one and collects what happened
+        /// </summary>
+        /// <param name="fsm">The game</param>
+        /// <param name="makeStep">Makes one step and saves the game</param>
+        /// <param name="events">Filled step by step, so the events survive an exception in a later step</param>
+        public static async Task RunAsync(
+            ZonkStateMachine fsm,
+            Func<Task<StateResponseModel>> makeStep,
+            List<GameEvent> events)
+        {
+            while (!fsm.IsGameOver)
+            {
+                // The step can pass the turn, so remember who made it
+                var player = fsm.GameContext.CurrentPlayer;
+                var handledState = fsm.CurrentStateType;
+
+                var step = await makeStep();
+                if (step.NeedDiceSelection || step.NeedContinueDecision)
+                    return;
+
+                if (!step.TransitToNewState)
+                    throw new InvalidOperationException(
+                        $"The player {player.PlayerName} selected dice that do not match the rules");
+
+                AddEvents(fsm, handledState, player, events);
+            }
+        }
+
+        private static void AddEvents(
+            ZonkStateMachine fsm, Type handledState, PlayerState player, List<GameEvent> events)
+        {
+            void Add(GameEventType type, IEnumerable<int>? dice = null) => events.Add(new GameEvent(
+                type,
+                player.PlayerId,
+                player.PlayerName,
+                [.. dice ?? []],
+                player.TurnScore,
+                player.TotalScore,
+                player.RemainingDice));
+
+            switch (handledState.Name)
+            {
+                case nameof(StartTurnState):
+                    Add(GameEventType.TurnStarted);
+                    break;
+                case nameof(RollDiceState):
+                    Add(GameEventType.DiceRolled, fsm.GameContext.CurrentRoll);
+                    if (fsm.CurrentStateType == typeof(EndTurnState))
+                        Add(GameEventType.TurnFailed);
+                    break;
+                case nameof(SelectDiceState):
+                    Add(GameEventType.DiceSelected, fsm.GameContext.LastSelectedDice);
+                    break;
+                case nameof(AskContinueState):
+                    Add(fsm.CurrentStateType == typeof(RollDiceState)
+                        ? GameEventType.TurnContinued
+                        : GameEventType.TurnStopped);
+                    break;
+                case nameof(EndTurnState):
+                    Add(GameEventType.TurnEnded);
+                    break;
+                case nameof(GameOverState):
+                    player = fsm.GameContext.Players.First(p => p.IsWinner);
+                    Add(GameEventType.GameOver);
+                    break;
+            }
+        }
+    }
+}

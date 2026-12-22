@@ -1,44 +1,70 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using ZonkGame.DB.Exceptions;
+using ZonkGameCore.Exceptions;
+using ZonkGameSignalR.Play;
 
 namespace ZonkGameApi.Hubs
 {
-    public class ZonkGameHub : Hub
+    /// <summary>
+    /// Messages that the client receives
+    /// </summary>
+    public interface IZonkGameClient
     {
-        public Dictionary<string, TaskCompletionSource<List<int>>> DiceSelections { get; set; } = [];
-        public Dictionary<string, TaskCompletionSource<bool>> ContinueDecisions { get; set; } = [];
+        /// <summary>The game went forward: the events to show and the state after them</summary>
+        Task GameUpdated(PlayStateResponse state);
+    }
 
-        public async Task SendSelectedDice(List<int> selectedDice)
+    /// <summary>
+    /// The game of a person against the AI in real time.
+    /// A browser passes the token in the access_token query parameter
+    /// </summary>
+    [Authorize]
+    public class ZonkGameHub(IPlayService playService) : Hub<IZonkGameClient>
+    {
+        /// <summary>Everyone who watches the game receives its updates</summary>
+        public static string GetGroupName(Guid gameId) => $"game:{gameId}";
+
+        /// <summary>
+        /// Join the game, also after a reconnect. Returns the current state only to the caller
+        /// </summary>
+        public async Task<PlayStateResponse> JoinGame(Guid gameId)
         {
-            var connectionId = Context.ConnectionId;
-            await ReceiveSelectedDice(connectionId, selectedDice);
+            // Checks that the game belongs to the user, so it goes before the group
+            await Run(userId => playService.GetStateAsync(gameId, userId));
+            await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(gameId));
+
+            return await Run(userId => playService.ResumeAsync(gameId, userId));
         }
 
-        public async Task SendContinueDecision(bool decision)
-        {
-            var connectionId = Context.ConnectionId;
-            await ReceiveShouldContinue(connectionId, decision);
-        }
+        /// <summary>Set dice aside, the result comes in GameUpdated</summary>
+        public Task SelectDice(Guid gameId, List<int> dice) =>
+            Run(userId => playService.SelectDiceAsync(gameId, userId, dice));
 
-        public Task ReceiveShouldContinue(string connectionId, bool decision)
+        /// <summary>Throw again or take the points, the result comes in GameUpdated</summary>
+        public Task Decide(Guid gameId, bool shouldContinue) =>
+            Run(userId => playService.DecideAsync(gameId, userId, shouldContinue));
+
+        /// <summary>
+        /// Runs the action for the current user, the client sees only the text of a HubException
+        /// </summary>
+        private async Task<PlayStateResponse> Run(Func<Guid, Task<PlayStateResponse>> action)
         {
-            if (ContinueDecisions.TryGetValue(connectionId, out var tcs))
+            if (!Guid.TryParse(Context.User?.FindFirst("sub")?.Value, out var userId))
+                throw new HubException("The user is not defined");
+
+            try
             {
-                tcs.SetResult(decision);
-                DiceSelections.Remove(connectionId);
+                return await action(userId);
             }
-
-            return Task.CompletedTask;
-        }
-
-        public Task ReceiveSelectedDice(string connectionId, List<int> selectedDice)
-        {
-            if (DiceSelections.TryGetValue(connectionId, out var tcs))
+            catch (RequestErrorException ex)
             {
-                tcs.SetResult(selectedDice);
-                DiceSelections.Remove(connectionId);
+                throw new HubException(ex.Errors.ToString());
             }
-
-            return Task.CompletedTask;
+            catch (EntityNotFoundException ex)
+            {
+                throw new HubException(ex.Description);
+            }
         }
     }
 }

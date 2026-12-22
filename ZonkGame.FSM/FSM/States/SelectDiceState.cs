@@ -44,6 +44,7 @@ namespace ZonkGameCore.FSM.States
                 // Calculation of the current account of the player, on the basis of the selected dices
                 var currentScore = DicesCombinationsExtension.CalculateScore(selectedDices);
                 _fsm.GameContext.CurrentPlayer.TurnScore += currentScore;
+                _fsm.GameContext.LastSelectedDice = [.. selectedDices];
 
                 await _observer.CorrectDiceSelection(selectedDices);
 

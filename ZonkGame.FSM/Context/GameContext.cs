@@ -46,6 +46,9 @@ namespace ZonkGameCore.Context
         /// <summary>The current throw</summary>
         public IEnumerable<int> CurrentRoll { get; set; } = [];
 
+        /// <summary>The dice set aside by the last selection, not stored between requests</summary>
+        public IReadOnlyList<int> LastSelectedDice { get; set; } = [];
+
         /// <summary>The current player</summary>
         public PlayerState CurrentPlayer { get; private set; }
 

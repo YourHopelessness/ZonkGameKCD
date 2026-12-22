@@ -5,14 +5,12 @@ using ZonkGame.DB.Exceptions;
 using ZonkGame.DB.Repositories.Interfaces;
 using ZonkGameAI.RPC;
 using ZonkGameAI.RPC.AIClient;
-using ZonkGameApi.Hubs;
 using ZonkGameCore.FSM;
 using ZonkGameCore.FSM.States;
 using ZonkGameCore.InputHandler;
 using ZonkGameCore.Model;
 using ZonkGameCore.Observer;
 using ZonkGameRedis.Utils;
-using ZonkGameSignalR.InputHandler;
 
 namespace ZonkGameRedis.Services
 {
@@ -44,7 +42,6 @@ namespace ZonkGameRedis.Services
 
     public class RedisGameStateStore(
         IGrpcChannelSingletone channel,
-        ZonkGameHub hub,
         BaseObserver baseObserver,
         IRedisConnectionProvider redisConnection,
         ILoggerFactory factory,
@@ -95,7 +92,7 @@ namespace ZonkGameRedis.Services
             var json = await redisConnection.GetDatabase().StringGetAsync(GetKey(gameId));
             var game = await repository.GetGameByIdAsync(gameId);
 
-            var desirialized = json.HasValue || game != null ? StoredFSMSerializer.Deserialize(json!)
+            var desirialized = json.HasValue && game != null ? StoredFSMSerializer.Deserialize(json!)
                 : throw new EntityNotFoundException("Game", new() { { "GameId", gameId.ToString() } });
 
             desirialized.IsGameOver = game.EndedAt != null || game.Winner != null;
@@ -103,7 +100,7 @@ namespace ZonkGameRedis.Services
             desirialized.Players.ForEach(p =>
             {
                 p.PlayerInputHandler = p.PlayerType == PlayerTypeEnum.RealPlayer
-                        ? new SignalRInputHandler(hub)
+                        ? new HumanInputHandler()
                         : p.PlayerType == PlayerTypeEnum.AIAgent
                         ? new GrpcAgentInputHandler(channel.GetChannel(), p.Difficulty)
                         : new RestInputHandler();
