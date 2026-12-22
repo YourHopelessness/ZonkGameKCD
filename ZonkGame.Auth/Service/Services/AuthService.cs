@@ -1,5 +1,4 @@
-﻿using AspNet.Security.OpenIdConnect.Primitives;
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using OpenIddict.Abstractions;
 using OpenIddict.Server.AspNetCore;
@@ -24,7 +23,7 @@ namespace ZonkGame.Auth.Service.Services
         /// </summary>
         /// <param name="request">Authentication request</param>
         /// <returns>Authentication token response</returns>
-        public async Task<TokenResponse> AuthenticateAsync(OpenIdConnectRequest request)
+        public async Task<TokenResponse> AuthenticateAsync(OpenIddictRequest request)
         {
             if (!request.IsPasswordGrantType())
             {
@@ -32,8 +31,8 @@ namespace ZonkGame.Auth.Service.Services
                     new { error = "unsupported_grant_type", error_description = "Only password grant is supported." });
             }
 
-            var user = await userManager.FindByNameAsync(request.Username);
-            if (user == null || !await userManager.CheckPasswordAsync(user, request.Password))
+            var user = await userManager.FindByNameAsync(request.Username ?? string.Empty);
+            if (user == null || !await userManager.CheckPasswordAsync(user, request.Password ?? string.Empty))
             {
                 throw new RequestErrorException(HttpStatusCode.BadRequest,
                     new { error = "invalid_grant", error_description = "The username/password is invalid." });

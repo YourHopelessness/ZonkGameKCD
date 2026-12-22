@@ -1,4 +1,4 @@
-using AspNet.Security.OpenIdConnect.Primitives;
+using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,14 +18,16 @@ namespace ZonkGame.Auth.Controllers
         IPermissionService permissionService) : ControllerBase
     {
         /// <summary>
-        /// User authentication named User and Password
+        /// User authentication by name and password.
+        /// Expects an OAuth 2.0 form (application/x-www-form-urlencoded): grant_type=password, username, password
         /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
+        /// <returns>Access token</returns>
         [HttpPost("token")]
         [AllowAnonymous]
-        public async Task<IActionResult> Token([FromForm] OpenIdConnectRequest request)
+        public async Task<IActionResult> Token()
         {
+            var request = HttpContext.GetOpenIddictServerRequest()
+                ?? throw new InvalidOperationException("The OpenID Connect request cannot be retrieved");
             var result = await authService.AuthenticateAsync(request);
 
             return SignIn(result.Principal, result.AuthenticationScheme);
