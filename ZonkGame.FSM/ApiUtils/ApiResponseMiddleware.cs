@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Polly;
 using System.IO;
 using System.IO.Pipelines;
 using System.Net;
