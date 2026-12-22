@@ -103,6 +103,19 @@ services:
       ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
       ExternalApiConfiguration__AuthApi__AuthApiPublicAddress: http://localhost:5093
 
+  # The game: http://localhost:5173
+  web:
+    build: ./ZonkGame.Web
+    container_name: web-zonk
+    ports:
+      - "5173:80"
+    networks:
+      - backend
+    restart: on-failure
+    depends_on:
+      - auth
+      - api
+
 networks:
   backend:
     driver: bridge

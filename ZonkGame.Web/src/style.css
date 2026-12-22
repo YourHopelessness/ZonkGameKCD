@@ -1,0 +1,381 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #1a0d06;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+main {
+  position: fixed;
+  inset: 0;
+  /* Not hidden: the browser would scroll the table to a focused die */
+  overflow: clip;
+  user-select: none;
+  color: #f6e6c4;
+  font: 500 14px/18px 'Alegreya Sans', 'Segoe UI', sans-serif;
+}
+
+/* Everything is drawn for a 1440 x 900 picture and scaled to the window */
+.table {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1440px;
+  height: 900px;
+  transform: translate(-50%, -50%) scale(var(--scale));
+  background: url(./assets/table.jpg) center / 100% 100%;
+}
+
+/* On a very wide window the picture ends before the edges */
+.table::after {
+  content: '';
+  position: absolute;
+  inset: 0 -1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #1a0d06, transparent 5%, transparent 95%, #1a0d06);
+}
+
+.die {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 52px;
+  outline: none;
+  cursor: default;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.die::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px solid transparent;
+  border-radius: 11px;
+}
+
+.die.active {
+  cursor: pointer;
+}
+
+.die.active:hover i {
+  filter: brightness(1.1);
+}
+
+.die.cursor::before {
+  border: 2px dashed #fff3d6;
+}
+
+.die.selected::before {
+  border: 3px solid #ffe08a;
+  background: rgb(40 16 4 / 38%);
+}
+
+.die.selected.cursor::before {
+  border-color: #fff3d6;
+}
+
+.die i {
+  --from-x: -160px;
+  --from-y: -320px;
+  position: absolute;
+  left: -13px;
+  top: -10px;
+  width: 72px;
+  height: 72px;
+  background: url(./assets/dice.webp) 0 0 / 576px 432px;
+}
+
+.die i.yours {
+  --from-x: 160px;
+  --from-y: 320px;
+}
+
+@keyframes throw-a {
+  from {
+    transform: translate(var(--from-x), var(--from-y)) rotate(-300deg) scale(1.25);
+  }
+  70% {
+    transform: rotate(14deg) scale(1.03);
+  }
+}
+
+@keyframes throw-b {
+  from {
+    transform: translate(var(--from-x), var(--from-y)) rotate(300deg) scale(1.25);
+  }
+  70% {
+    transform: rotate(-12deg) scale(1.03);
+  }
+}
+
+.note,
+.paper {
+  color: #2c1c12;
+  font-family: Caveat, 'Segoe Script', cursive;
+  background: url(./assets/note.webp) center / 100% 100%;
+}
+
+.note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 310px;
+  height: 380px;
+  padding: 32px 44px;
+  transform: scale(var(--scale)) translate(20px, 14px) rotate(-2.5deg);
+  transform-origin: 0 0;
+}
+
+.note h2 {
+  margin: 0 0 6px;
+  padding-bottom: 2px;
+  border-bottom: 2px solid rgb(44 28 18 / 55%);
+  font-size: 32px;
+  line-height: 38px;
+}
+
+.note dl,
+.note dd,
+.note p {
+  margin: 0;
+}
+
+.note dl div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 28px;
+  line-height: 38px;
+}
+
+.note dl .total {
+  font-size: 34px;
+  line-height: 44px;
+  font-weight: 700;
+}
+
+.note dl .turn {
+  margin-top: 14px;
+  padding-top: 6px;
+  border-top: 2px solid rgb(44 28 18 / 40%);
+}
+
+.note dl .chosen {
+  color: #8c1d12;
+  font-weight: 700;
+}
+
+.note p {
+  margin-top: 8px;
+  font-size: 24px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.link {
+  font-size: 22px;
+  line-height: 28px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.keys {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 226px;
+  transform: scale(var(--scale)) translate(-18px, -18px);
+  transform-origin: 100% 100%;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 5px rgb(0 0 0 / 80%);
+}
+
+.keys > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  text-align: left;
+}
+
+.keys button:hover,
+.keys .hint {
+  background: rgb(255 214 140 / 13%);
+}
+
+.keys button[aria-disabled='true'] {
+  opacity: 0.62;
+  cursor: default;
+}
+
+.keys span {
+  flex: none;
+  width: 60px;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 5px 1px;
+  border: 1px solid rgb(246 230 196 / 75%);
+  border-radius: 4px;
+  font: 700 13px/18px 'Alegreya Sans', 'Segoe UI', sans-serif;
+  text-align: center;
+}
+
+:focus-visible {
+  outline: 3px solid #ffd98a;
+  outline-offset: 2px;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: 16px;
+  background: rgb(15 7 2 / 55%);
+}
+
+.paper {
+  flex: none;
+  width: 420px;
+  max-width: 100%;
+  min-height: 510px;
+  margin: auto;
+  padding: 40px 56px;
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.paper h1 {
+  margin: 0 0 14px;
+  border-bottom: 2px solid rgb(44 28 18 / 55%);
+  font-size: 38px;
+  line-height: 46px;
+}
+
+.paper label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.paper input:not([type='radio']) {
+  display: block;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-bottom: 2px solid rgb(44 28 18 / 45%);
+  border-radius: 0;
+  background: rgb(255 255 255 / 18%);
+  user-select: text;
+}
+
+.paper fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0 -10px 14px;
+  padding: 0;
+  border: 0;
+}
+
+.paper legend {
+  padding: 0 10px;
+}
+
+.paper .choice {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.paper .choice input {
+  position: absolute;
+  opacity: 0;
+}
+
+.paper .choice span {
+  display: block;
+  padding: 1px 8px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+
+.paper .choice:hover span {
+  background: rgb(44 28 18 / 8%);
+}
+
+/* Circled with a pen */
+.paper .choice input:checked + span {
+  border-color: #8c1d12;
+  color: #8c1d12;
+  font-weight: 700;
+}
+
+.paper .choice input:focus-visible + span,
+.paper :focus-visible {
+  outline: 2px dashed #8c1d12;
+  outline-offset: 2px;
+}
+
+.paper .error {
+  min-height: 24px;
+  margin: 0 0 6px;
+  color: #8c1d12;
+  font-size: 22px;
+  line-height: 24px;
+}
+
+.paper .main {
+  padding: 2px 18px 4px;
+  border: 2px solid #2c1c12;
+  border-radius: 8px;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.paper .main:hover {
+  background: rgb(44 28 18 / 10%);
+}
+
+.paper .main:disabled {
+  opacity: 0.5;
+}
+
+.paper .link {
+  margin-top: 10px;
+}
+
+.links {
+  display: flex;
+  justify-content: space-between;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .die,
+  .die i {
+    animation: none !important;
+    transition: none;
+  }
+}
