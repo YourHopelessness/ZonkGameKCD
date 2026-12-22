@@ -22,7 +22,7 @@ services:
       - redisinsight-data:/var/lib/redisinsight/data
 
   postgres:
-    image: postgres:latest
+    image: postgres:17
     container_name: postgres-zonk
     ports:
       - "5432:5432"
