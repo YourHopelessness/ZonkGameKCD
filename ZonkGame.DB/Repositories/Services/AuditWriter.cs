@@ -7,10 +7,19 @@ using ZonkGame.DB.GameRepository.Interfaces;
 
 namespace ZonkGame.DB.Repositories.Services
 {
-    public class AuditWriter(IDbContextFactory<ZonkDbContext> dbFactory) : IAuditWriter
+    public class AuditWriter(IDbContextFactory<ZonkDbContext> dbFactory) : IAuditWriter, IDisposable
     {
         private ZonkDbContext? _dbContext = null;
         private ZonkDbContext DbContext => _dbContext ??= dbFactory.CreateDbContext();
+
+        /// <summary>
+        /// The context lives as long as the repository: one request
+        /// </summary>
+        public void Dispose()
+        {
+            _dbContext?.Dispose();
+            GC.SuppressFinalize(this);
+        }
 
         /// <summary>
         /// Writes audit entry for a failed turn.

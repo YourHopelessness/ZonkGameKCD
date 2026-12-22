@@ -7,7 +7,7 @@ using ZonkGame.DB.Repositories.Interfaces;
 
 namespace ZonkGame.DB.Repositories.Services
 {
-    public class GameRepository(IDbContextFactory<ZonkDbContext> dbFactory) : IGameRepository
+    public class GameRepository(IDbContextFactory<ZonkDbContext> dbFactory) : IGameRepository, IDisposable
     {
         private ZonkDbContext? _dbContext = null;
         public ZonkDbContext DbContext => _dbContext ??= dbFactory.CreateDbContext();
@@ -15,8 +15,15 @@ namespace ZonkGame.DB.Repositories.Services
         private async Task SaveChangesAsync()
         {
             await DbContext.SaveChangesAsync();
+        }
 
-            await _dbContext.DisposeAsync();
+        /// <summary>
+        /// The context lives as long as the repository: one request
+        /// </summary>
+        public void Dispose()
+        {
+            _dbContext?.Dispose();
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>
@@ -43,7 +50,6 @@ namespace ZonkGame.DB.Repositories.Services
                 GamePlayers = [.. players.Select((pid, idx) => new GamePlayer
                 {
                     Id = Guid.NewGuid(),
-                    Game = new Game { Id = gameId },
                     Player = DbContext.Players.Find(pid)
                        ?? throw new EntityNotFoundException(
                                 "Player",

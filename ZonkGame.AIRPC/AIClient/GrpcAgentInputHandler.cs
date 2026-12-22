@@ -24,7 +24,7 @@ namespace ZonkGameAI.RPC.AIClient
             var response = await _serviceClient.GetSelectedDicesAsync(
                 new SelectedDicesRequest { GameId = gameid.ToString(), Dices = { roll }, Turn = CreateTurnState(turn) });
 
-            return [..response.Dices.Select(x => x)];
+            return response.Dices.ToArray();
         }
 
         /// <summary>
