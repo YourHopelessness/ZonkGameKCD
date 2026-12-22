@@ -22,4 +22,8 @@
     <ProjectReference Include="..\ZonkGame.FSM\ZonkGameCore.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
