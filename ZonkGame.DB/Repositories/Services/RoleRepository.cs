@@ -76,8 +76,14 @@ namespace ZonkGame.DB.Repositories.Services
             var userRole = new UserRole
             {
                 Id = Guid.NewGuid(),
-                User = user,
-                Role = role
+                User = await _context.ApplicationUser.FindAsync(user.Id)
+                    ?? throw new EntityNotFoundException(
+                        "User",
+                        new() { { "Id", user.Id.ToString() } }),
+                Role = await _context.Role.FindAsync(role.Id)
+                    ?? throw new EntityNotFoundException(
+                        "Role",
+                        new() { { "Id", role.Id.ToString() } })
             };
 
             await _context.UserRoles.AddAsync(userRole);

@@ -74,8 +74,18 @@ internal class Program
                        .SetIntrospectionEndpointUris("/auth/introspect");
                 options.AddDevelopmentEncryptionCertificate()
                        .AddDevelopmentSigningCertificate();
-                options.UseAspNetCore()
+
+                var authConfiguration = builder.Configuration.GetSection(AuthConfiguration.Position);
+                var aspNetCore = options.UseAspNetCore()
                        .EnableTokenEndpointPassthrough();
+
+                // Inside docker the services talk over http
+                if (authConfiguration.GetValue<bool>("AllowHttp"))
+                    aspNetCore.DisableTransportSecurityRequirement();
+
+                // Needed when users and other services open this one by different addresses
+                if (authConfiguration.GetValue<string>("Issuer") is { Length: > 0 } issuer)
+                    options.SetIssuer(new Uri(issuer));
 
                 options.UseReferenceAccessTokens();
 
@@ -113,6 +123,35 @@ internal class Program
             app.Services,
             ZonkGame.DB.Enum.ApiEnumRoute.AuthApi);
 
+        await RegisterGameApi(
+            app.Services,
+            builder.Configuration
+                   .GetSection(AuthConfiguration.Position)
+                   .GetValue<string>("AuthSecret")
+            ?? throw new ArgumentNullException("AuthSecret"));
+
         app.Run();
+    }
+
+    /// <summary>
+    /// Allows the game API to check the tokens of its users
+    /// </summary>
+    private static async Task RegisterGameApi(IServiceProvider services, string secret)
+    {
+        using var scope = services.CreateScope();
+        var applications = scope.ServiceProvider.GetRequiredService<IOpenIddictApplicationManager>();
+        var clientId = ApiEnumRoute.ZonkBaseGameApi.ToString();
+
+        if (await applications.FindByClientIdAsync(clientId) is not null)
+            return;
+
+        await applications.CreateAsync(new OpenIddictApplicationDescriptor
+        {
+            ClientId = clientId,
+            ClientSecret = secret,
+            ClientType = OpenIddictConstants.ClientTypes.Confidential,
+            DisplayName = "Zonk game API",
+            Permissions = { OpenIddictConstants.Permissions.Endpoints.Introspection }
+        });
     }
 }

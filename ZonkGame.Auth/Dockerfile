@@ -13,6 +13,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["ZonkGame.Auth/ZonkGame.Auth.csproj", "ZonkGame.Auth/"]
+COPY ["ZonkGame.DB/ZonkGame.DB.csproj", "ZonkGame.DB/"]
+COPY ["ZonkGame.FSM/ZonkGameCore.csproj", "ZonkGame.FSM/"]
 RUN dotnet restore "./ZonkGame.Auth/ZonkGame.Auth.csproj"
 COPY . .
 WORKDIR "/src/ZonkGame.Auth"

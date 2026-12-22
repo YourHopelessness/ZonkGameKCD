@@ -25,7 +25,7 @@ namespace ZonkGameCore.ApiConfiguration
         /// <summary>The role for all the obscene users by default</summary>
         public string DefaultRoleName { get; set; } = "Player";
 
-        /// <summary> Auth client secret </summary>
+        /// <summary>Secret of the game API, the same as GameZonkConfiguration.AuthSecret</summary>
         public string AuthSecret { get; set; } = null!;
     }
 }

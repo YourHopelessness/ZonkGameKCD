@@ -35,6 +35,72 @@ services:
       POSTGRES_DB: zonk_app_db
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zonk_admin -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Trained model. Before the first start: cd ZonkGame.AI && python -m scripts.train
+  ai:
+    build: ./ZonkGame.AI
+    container_name: ai-zonk
+    ports:
+      - "50051:50051"
+    networks:
+      - backend
+    restart: on-failure
+    volumes:
+      - ./ZonkGame.AI/models:/app/models:ro
+
+  # http://localhost:5093/swagger
+  auth:
+    build:
+      context: .
+      dockerfile: ZonkGame.Auth/Dockerfile
+    container_name: auth-zonk
+    ports:
+      - "5093:8080"
+    networks:
+      - backend
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      AuthConfiguration__ConnectionStrings__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=zonk_admin;Password=admin123
+      AuthConfiguration__AllowHttp: "true"
+      AuthConfiguration__Issuer: http://auth:8080/
+      ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
+
+  # http://localhost:5218/swagger
+  api:
+    build:
+      context: .
+      dockerfile: ZonkGame.Api/Dockerfile
+    container_name: api-zonk
+    ports:
+      - "5218:8080"
+    networks:
+      - backend
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      auth:
+        condition: service_started
+      ai:
+        condition: service_started
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      GameZonkConfiguration__AIChannelAdress: http://ai:50051
+      GameZonkConfiguration__RedisConnectionString: redis:6379
+      GameZonkConfiguration__DbConnection: Host=postgres;Port=5432;Database=zonk_game;Username=zonk_admin;Password=admin123
+      GameZonkConfiguration__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=zonk_admin;Password=admin123
+      ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
 
 networks:
   backend:

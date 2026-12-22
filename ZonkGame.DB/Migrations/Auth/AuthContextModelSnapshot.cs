@@ -17,7 +17,7 @@ namespace ZonkGame.DB.Migrations.Auth
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.5")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Proxies:ChangeTracking", false)
                 .HasAnnotation("Proxies:CheckEquality", false)
                 .HasAnnotation("Proxies:LazyLoading", true)
@@ -218,8 +218,8 @@ namespace ZonkGame.DB.Migrations.Auth
                         .HasColumnType("character varying(400)");
 
                     b.Property<string>("Type")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
                     b.HasKey("Id");
 
@@ -458,6 +458,53 @@ namespace ZonkGame.DB.Migrations.Auth
                     b.HasIndex("user_id");
 
                     b.ToTable("user_role");
+                });
+
+            modelBuilder.Entity("ZonkGame.DB.Entites.Auth.View.ResourcePermissionView", b =>
+                {
+                    b.Property<string>("ApiName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("api_name");
+
+                    b.Property<Guid>("ApiResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("api_resource_id");
+
+                    b.Property<string>("HttpMethod")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("http_method");
+
+                    b.Property<bool>("IsChecked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_checked");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("permission_id");
+
+                    b.Property<string>("PermissionName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("permission_name");
+
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
+                    b.Property<string>("RoleName")
+                        .HasColumnType("text")
+                        .HasColumnName("role_name");
+
+                    b.Property<string>("Route")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("route");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("resource_permission_view", (string)null);
                 });
 
             modelBuilder.Entity("OpenIddict.EntityFrameworkCore.Models.OpenIddictEntityFrameworkCoreAuthorization", b =>

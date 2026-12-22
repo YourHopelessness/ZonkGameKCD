@@ -121,6 +121,12 @@ internal class Program
         app.MapControllers();
         app.UseMiddleware<ApiResponseMiddleware>();
 
+        // Apply migrations
+        using (var scope = app.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ZonkDbContext>().Database.MigrateAsync();
+        }
+
         // Update resources
         await ResourceUpdater.UpdateResources(
             Assembly.GetExecutingAssembly(),

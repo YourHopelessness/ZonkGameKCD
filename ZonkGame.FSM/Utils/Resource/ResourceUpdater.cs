@@ -12,7 +12,7 @@ namespace ZonkGameCore.Utils.Resource
     public static class ResourceUpdater
     {
         /// <summary>
-        /// Updates API resources in the database
+        /// Applies the migrations and updates API resources in the database
         /// </summary>
         public static async Task UpdateResources(
             Assembly assembly,
@@ -20,6 +20,8 @@ namespace ZonkGameCore.Utils.Resource
             ApiEnumRoute api)
         {
             using var scope = provider.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<AuthContext>().Database.MigrateAsync();
+
             var seeder = scope.ServiceProvider.GetRequiredService<IScanControllerService>();
 
             await seeder.ScanAllControllers(assembly, api);
@@ -30,12 +32,12 @@ namespace ZonkGameCore.Utils.Resource
         /// </summary>
         public static void RegisterResorceUpdater(IServiceCollection services, string connectionstring)
         {
+            // No naming convention here: the migrations of this database were created without it
             services.AddDbContextFactory<AuthContext>(options =>
                 options.UseNpgsql(
                     connectionstring,
                     x => x.MigrationsAssembly("ZonkGame.DB"))
-                       .UseLazyLoadingProxies()
-                       .UseSnakeCaseNamingConvention(),
+                       .UseLazyLoadingProxies(),
                 ServiceLifetime.Scoped);
 
             services.AddScoped<IApiResourceRepository, ApiResourceRepository>();
