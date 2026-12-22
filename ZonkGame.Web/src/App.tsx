@@ -4,8 +4,8 @@ import { getSelectedScore, isLoose, type Die, type Side } from './table'
 import { useGame } from './useGame'
 
 /** Places of the dice on the picture of the table, 1440 x 900 */
-const YOUR_PLACES = [[424, 586], [628, 576], [842, 590], [520, 690], [734, 698], [944, 684]]
-const OPPONENT_PLACES = [[446, 246], [648, 254], [856, 242], [538, 150], [750, 158], [950, 146]]
+const YOUR_PLACES = [[506, 595], [649, 586], [798, 598], [573, 683], [723, 690], [870, 678]]
+const OPPONENT_PLACES = [[521, 240], [663, 246], [808, 236], [586, 158], [734, 165], [874, 155]]
 const TRAY = { left: 497, step: 80, yours: 487, opponents: 361 }
 const SPRITE = 72
 
@@ -52,7 +52,14 @@ function DieFace({ die, place, isYours }: { die: Die; place: number; isYours: bo
   )
 }
 
-function Note({ side, owner, isHidden }: { side: Side; owner: 'you' | 'opponent'; isHidden: boolean }) {
+interface NoteProps {
+  side: Side
+  owner: 'you' | 'opponent'
+  isWinner: boolean
+  isHidden: boolean
+}
+
+function Note({ side, owner, isWinner, isHidden }: NoteProps) {
   return (
     <section
       className={`note ${owner}`}
@@ -62,11 +69,11 @@ function Note({ side, owner, isHidden }: { side: Side; owner: 'you' | 'opponent'
       <dl>
         <div className="total">
           <dt>Всего</dt>
-          <dd>{side.total}</dd>
+          <dd>{isWinner ? <em aria-label={`${side.total}, победа`}>{side.total}</em> : side.total}</dd>
         </div>
         <div>
           <dt>Раунд</dt>
-          <dd>{side.turn}</dd>
+          <dd>{side.isLost ? <del>{side.turn}</del> : side.turn}</dd>
         </div>
         <div className="chosen">
           <dt>Выбрано</dt>
@@ -200,8 +207,8 @@ export function App() {
         )}
       </div>
 
-      {table && <Note side={table.opponent} owner="opponent" isHidden={isDialogOpen} />}
-      {table && <Note side={table.you} owner="you" isHidden={isDialogOpen} />}
+      {table && <Note side={table.opponent} owner="opponent" isWinner={game.winner === 'opponent'} isHidden={isDialogOpen} />}
+      {table && <Note side={table.you} owner="you" isWinner={game.winner === 'you'} isHidden={isDialogOpen} />}
 
       {table && (
         <nav className="keys" aria-label="Управление" inert={isDialogOpen}>

@@ -17,6 +17,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Thrown inside a run when another one has replaced it */
 class Replaced extends Error {}
 
+function getWinner(state: api.PlayState | null): 'you' | 'opponent' | null {
+  if (!state?.winnerId) return null
+  return state.winnerId === state.you.playerId ? 'you' : 'opponent'
+}
+
 /** The game on the server and the table that shows it */
 export function useGame() {
   const [isLoggedIn, setLoggedIn] = useState(api.hasToken)
@@ -106,7 +111,7 @@ export function useGame() {
         const actual = gameId ? await api.getState(gameId).catch(() => null) : null
         if (id !== runId.current) return
         if (actual) restore(actual, tableRef.current)
-        // After a lost answer the restored table says what to do next
+        // After a lost answer the restored table shows what to do next
         const isRefused = error.status >= 400 && error.status < 500
         if (!actual || isRefused) say(error.message)
       } finally {
@@ -162,8 +167,6 @@ export function useGame() {
       void (state.expectedAction === 'Decide'
         ? run(decide)
         : run(() => api.selectDice(state.gameId, selected), decide))
-    } else if (canSelect) {
-      say(selected.length ? 'Такой набор не даёт очков' : 'Сначала выберите кости')
     }
   }
 
@@ -171,7 +174,7 @@ export function useGame() {
     const current = tableRef.current
     if (!canSelect || !current || !isLoose(current.you.dice[place])) return
     const dice = current.you.dice.map((die, i) => (i === place ? { ...die, selected: !die.selected } : die))
-    putTable({ ...current, message: 'Ваш ход', you: { ...current.you, dice } })
+    putTable({ ...current, message: '', you: { ...current.you, dice } })
   }
 
   /** Errors go to the dialog, because there may be no table yet */
@@ -194,6 +197,7 @@ export function useGame() {
     isChoosing,
     isBusy,
     isOver: state?.isGameOver ?? false,
+    winner: getWinner(state),
     /** The move of the opponent was interrupted, or the game did not load */
     isStalled: !isBusy && table !== null && (!state || (state.expectedAction === 'None' && !state.isGameOver)),
     table,

@@ -17,6 +17,8 @@ export interface Die {
 export interface Side {
   total: number
   turn: number
+  /** The points of the turn have just been lost, the turn has not passed yet */
+  isLost: boolean
   dice: Die[]
 }
 
@@ -27,6 +29,7 @@ export interface Table {
   target: number
   you: Side
   opponent: Side
+  /** Only what the opponent does, the throw for the first move and failures: your own turn has no text */
   message: string
   /** Sums of the throw for the first move, until the first turn starts */
   firstMove: { you?: number; opponent?: number } | null
@@ -51,8 +54,8 @@ export function createTable(state: PlayState): Table {
     gameId: state.gameId,
     youId: state.you.playerId,
     target: state.targetScore,
-    you: { total: 0, turn: 0, dice: createDice() },
-    opponent: { total: 0, turn: 0, dice: createDice() },
+    you: { total: 0, turn: 0, isLost: false, dice: createDice() },
+    opponent: { total: 0, turn: 0, isLost: false, dice: createDice() },
     message: '',
     firstMove: null,
   }
@@ -137,24 +140,32 @@ export function applyEvent(table: Table, event: GameEvent): Table {
       if (firstMove) other = { ...other, dice: hideAll(other.dice) }
       firstMove = null
       dice = throwDice(dice, event.dice)
-      message = isYou ? 'Ваш ход' : 'Ходит соперник'
+      message = isYou ? '' : 'Ходит соперник'
       break
     case 'DiceSelected':
       dice = setAside(dice, event.dice)
       if (!isYou) message = `Соперник отложил ${event.dice.toSorted().join(', ')}: +${calculateScore(event.dice)}`
       break
     case 'TurnFailed':
-      message = isYou ? 'Зонк! Очки за ход сгорели' : 'У соперника зонк'
+      message = isYou ? '' : 'У соперника зонк'
       break
     case 'TurnStopped':
-      message = `${isYou ? 'Вы закончили ход' : 'Соперник закончил ход'}: +${event.turnScore}`
+      message = isYou ? '' : `Соперник закончил ход: +${event.turnScore}`
       break
     case 'GameOver':
-      message = isYou ? 'Вы победили!' : 'Соперник победил'
+      message = isYou ? '' : 'Соперник победил'
       break
   }
 
-  return { ...table, message, firstMove, [otherKey]: other, [key]: { total: event.totalScore, turn: event.turnScore, dice } }
+  const isLost = event.type === 'TurnFailed'
+  const side: Side = {
+    total: event.totalScore,
+    // Show the lost points until the turn passes
+    turn: isLost ? before.turn : event.turnScore,
+    isLost,
+    dice,
+  }
+  return { ...table, message, firstMove, [otherKey]: other, [key]: side }
 }
 
 function getFirstMoveMessage({ you, opponent }: { you?: number; opponent?: number }): string {
@@ -225,8 +236,13 @@ export function settle(table: Table, state: PlayState): Table {
   return {
     ...table,
     firstMove: null,
-    you: { ...table.you, total: state.you.totalScore, turn: state.you.turnScore },
-    opponent: { ...table.opponent, total: state.opponent.totalScore, turn: state.opponent.turnScore },
+    you: { ...table.you, total: state.you.totalScore, turn: state.you.turnScore, isLost: false },
+    opponent: {
+      ...table.opponent,
+      total: state.opponent.totalScore,
+      turn: state.opponent.turnScore,
+      isLost: false,
+    },
     message: getMessage(state),
   }
 }
@@ -234,16 +250,9 @@ export function settle(table: Table, state: PlayState): Table {
 function getMessage(state: PlayState): string {
   if (state.isGameOver) {
     if (!state.winnerId) return 'Партия остановлена'
-    return state.winnerId === state.you.playerId ? 'Вы победили!' : 'Соперник победил'
+    return state.winnerId === state.you.playerId ? '' : 'Соперник победил'
   }
-  switch (state.expectedAction) {
-    case 'SelectDice':
-      return 'Ваш ход'
-    case 'Decide':
-      return 'Бросить ещё или закончить ход?'
-    default:
-      return 'Соперник не отвечает'
-  }
+  return state.expectedAction === 'None' ? 'Соперник не отвечает' : ''
 }
 
 export function isSameDice(a: number[], b: number[]): boolean {

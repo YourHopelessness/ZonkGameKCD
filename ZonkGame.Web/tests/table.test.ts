@@ -136,3 +136,19 @@ test('shows the choice of the opponent before the dice are set aside', () => {
   expect(getSelectedScore(result.opponent)).toBe(0)
   expect(result.opponent.dice.filter((die) => die.held !== null).map((die) => die.value)).toEqual([1, 5])
 })
+
+test('has no text in your turn and shows the lost points', () => {
+  const start = play(
+    event('DiceRolled', [1, 5, 3, 4, 6, 6]),
+    event('DiceSelected', [1], { turnScore: 100 }),
+    event('TurnContinued', [], { turnScore: 100 }),
+    event('DiceRolled', [2, 3, 3, 4, 6], { turnScore: 100 }),
+  )
+  expect(start.message).toBe('')
+
+  const failed = applyEvent(start, event('TurnFailed'))
+  expect(failed).toMatchObject({ message: '', you: { turn: 100, isLost: true } })
+
+  const ended = applyEvent(failed, event('TurnEnded'))
+  expect(ended.you).toMatchObject({ turn: 0, isLost: false })
+})
