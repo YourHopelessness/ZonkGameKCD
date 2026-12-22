@@ -62,6 +62,11 @@ namespace ZonkGameCore.ApiUtils
                         resultData = responseText;
                     }
                 }
+                else if (!string.IsNullOrWhiteSpace(responseText))
+                {
+                    // Controllers return plain strings as text/plain
+                    resultData = responseText;
+                }
             }
             catch (EntityNotFoundException ex)
             {
