@@ -1,9 +1,8 @@
 services:
+  # Has no password, so it is open only to the other containers
   redis:
     image: redis:latest
     container_name: redis-zonk
-    ports:
-      - "6379:6379"
     networks:
       - backend
     restart: always
@@ -12,7 +11,8 @@ services:
     image: redis/redisinsight:latest
     container_name: redisinsight-zonk
     ports:
-      - "5540:5540"
+      # Shows everything in Redis without a login, so only for this computer
+      - "127.0.0.1:5540:5540"
     networks:
       - backend
     restart: always
