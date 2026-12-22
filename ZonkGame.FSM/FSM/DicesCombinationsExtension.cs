@@ -2,6 +2,8 @@ namespace ZonkGameCore.FSM
 {
     public static class DicesCombinationsExtension
     {
+        private const int FacesCount = 6;
+
         /// <summary> Semi-straight without 6 </summary>
         public static readonly int[] semiStreetComboWithoutSix = [1, 2, 3, 4, 5];
 
@@ -11,117 +13,123 @@ namespace ZonkGameCore.FSM
         /// <summary> straight </summary>
         public static readonly int[] fullStreetCombo = [1, 2, 3, 4, 5, 6];
 
+        /// <summary>Straights and their scores</summary>
+        private static readonly (int[] Dice, int Score)[] _streets =
+        [
+            (fullStreetCombo, 1500),
+            (semiStreetComboWithoutSix, 500),
+            (semiStreetComboWithoutOne, 750)
+        ];
+
         /// <summary>
-        /// Do the dice contain one possible combination without extra dice
+        /// Checks that the dice are not empty and that every one of them is part of a scoring combination
         /// </summary>
         /// <param name="dice">Dice in play</param>
         /// <returns>Are the dice in play valid?</returns>
         public static bool HasValidCombos(this IEnumerable<int> dice)
         {
-            var validDice = new HashSet<int>();
-            if (dice.GroupBy(x => x).Any(g => g.Count() >= 3)) validDice.UnionWith(dice.GroupBy(x => x).Where(g => g.Count() >= 3).Select(g => g.Key));
-            if (dice.Any(x => x == 1)) validDice.Add(1);
-            if (dice.Any(x => x == 5)) validDice.Add(5);
-            if (dice.Intersect([1, 2, 3, 4, 5, 6]).Count() == 6) validDice.UnionWith([1, 2, 3, 4, 5, 6]);
-            if (dice.Intersect([1, 2, 3, 4, 5]).Count() >= 5) validDice.UnionWith([1, 2, 3, 4, 5]);
-            if (dice.Intersect([2, 3, 4, 5, 6]).Count() >= 5) validDice.UnionWith([2, 3, 4, 5, 6]);
-
-            return dice.All(validDice.Contains);
+            return CalculateScore(dice) > 0;
         }
 
         /// <summary>
-        /// Getting all possible combinations from dice
+        /// Checks that all selected dice are present in the roll, taking repeats into account
+        /// </summary>
+        /// <param name="selectedDice">Dice selected by the player</param>
+        /// <param name="roll">Thrown dice</param>
+        /// <returns>Could the dice be taken from this roll?</returns>
+        public static bool IsTakenFromRoll(this IEnumerable<int> selectedDice, IEnumerable<int> roll)
+        {
+            var available = roll.ToList();
+
+            return selectedDice.All(available.Remove);
+        }
+
+        /// <summary>
+        /// Getting every set of dice that can be set aside from the roll,
+        /// including several combinations taken at once. The most expensive sets come first
         /// </summary>
         /// <param name="dice">Thrown dice</param>
         /// <returns>List of combinations</returns>
         public static List<int[]> GetValidCombinations(this IEnumerable<int> dice)
         {
-            var results = new List<int[]>();
-            var diceList = dice.ToList();
-            var counts = diceList.GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
-
-            // Threes or more of the same die
-            foreach (var kv in counts)
+            // Every distinct subset of the roll, starting with the empty one
+            List<int[]> subsets = [[]];
+            foreach (var group in dice.GroupBy(x => x).OrderBy(g => g.Key))
             {
-                int die = kv.Key, count = kv.Value;
-                for (int i = 3; i <= count; i++)
-                {
-                    results.Add([.. Enumerable.Repeat(die, i)]);
-                }
+                subsets = [.. subsets.SelectMany(subset => Enumerable
+                    .Range(0, group.Count() + 1)
+                    .Select(count => subset.Concat(Enumerable.Repeat(group.Key, count)).ToArray()))];
             }
 
-            // Pairs and singles (1 and 5)
-            foreach (var key in counts.Keys.Where(k => k == 1 || k == 5))
-            {
-                int count = counts[key];
-                if (count >= 2)
-                    results.Add([key, key]);
-                if (count >= 1)
-                    results.Add([key]);
-            }
-
-            // Straights and half-streets
-            var distinct = new HashSet<int>(diceList);
-            if (distinct.SetEquals(fullStreetCombo)) // straight
-                results.Add(fullStreetCombo);
-            if (semiStreetComboWithoutSix.All(distinct.Contains)) // semi-straight without 6
-                results.Add(semiStreetComboWithoutSix);
-            if (semiStreetComboWithoutOne.All(distinct.Contains))  // semi-straight without 1
-                results.Add(semiStreetComboWithoutOne);
-
-            return results;
+            return [.. subsets
+                .Select(subset => (Dice: subset, Score: CalculateScore(subset)))
+                .Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score)
+                .ThenBy(x => x.Dice.Length)
+                .Select(x => x.Dice)];
         }
 
         /// <summary>
-        /// Calculating the player's score
+        /// Calculating the player's score. If the dice can be split into combinations
+        /// in several ways, the most expensive one is counted
         /// </summary>
         /// <param name="dices">dice set aside</param>
-        /// <returns>count for selected dice</returns>
+        /// <returns>Score for the selected dice, 0 if at least one of them does not score</returns>
         public static int CalculateScore(IEnumerable<int> dices)
         {
-            var groupedDices = dices.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
+            var counts = new int[FacesCount + 1];
+            foreach (var die in dices)
+            {
+                if (die < 1 || die > FacesCount)
+                    return 0;
 
-            if (dices.Intersect(fullStreetCombo).Count() == 6)
-            {
-                // Straights
-                return 1500;
-            }
-            else if (dices.Intersect(semiStreetComboWithoutSix).Count() >= 5)
-            {
-                // Semi-straight without 6
-                return 500;
-            }
-            else if (dices.Intersect(semiStreetComboWithoutOne).Count() >= 5)
-            {
-                // Semi-straight without 1
-                return 750;
+                counts[die]++;
             }
 
+            var bestScore = CalculateGroupsScore(counts) ?? 0;
+
+            // No more than one straight fits into six dice
+            foreach (var (street, streetScore) in _streets)
+            {
+                if (!street.All(die => counts[die] > 0))
+                    continue;
+
+                var rest = (int[])counts.Clone();
+                foreach (var die in street)
+                    rest[die]--;
+
+                // The dice left after the straight must also score
+                if (CalculateGroupsScore(rest) is int restScore)
+                    bestScore = Math.Max(bestScore, streetScore + restScore);
+            }
+
+            return bestScore;
+        }
+
+        /// <summary>
+        /// Calculating the score without straights: three or more of a kind, single ones and fives
+        /// </summary>
+        /// <param name="counts">Number of dice for each face, the index is the face</param>
+        /// <returns>Score, null if there are dice that do not score</returns>
+        private static int? CalculateGroupsScore(int[] counts)
+        {
             int score = 0;
-            // Counting by groups of dices
-            foreach (var kvp in groupedDices)
+            for (int die = 1; die <= FacesCount; die++)
             {
-                int dice = kvp.Key;
-                int count = kvp.Value;
+                int count = counts[die];
 
                 if (count >= 3)
-                {
-                    // Calculate the score multiplier for each dice * 2
-                    int multiplier = (int)Math.Pow(2, count - 3);
-                    score += (dice == 1 ? 1000 : dice * 100) * multiplier;
-                    count -= 3;
-                }
-
-                // Count all ones that are count less than 3
-                if (dice == 1)
+                    // Each die after the third doubles the score
+                    score += (die == 1 ? 1000 : die * 100) << (count - 3);
+                else if (die == 1)
                     score += count * 100;
-                // Count fives ones that are count less than 3
-                else if (dice == 5)
+                else if (die == 5)
                     score += count * 50;
+                else if (count > 0)
+                    return null;
             }
 
             return score;
         }
-
     }
 }

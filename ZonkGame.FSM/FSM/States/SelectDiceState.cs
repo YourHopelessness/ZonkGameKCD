@@ -28,8 +28,8 @@ namespace ZonkGameCore.FSM.States
                 };
             }
 
-            // Checking that there are available combinations and are there any extra or non-competitive dices
-            if (!selectedDices.HasValidCombos())
+            // Checking that the dices were really thrown and that there are no extra or non-competitive dices
+            if (!selectedDices.IsTakenFromRoll(_fsm.GameContext.CurrentRoll) || !selectedDices.HasValidCombos())
             {
                 await _observer.IncorrectDiceSelection(selectedDices);
 
