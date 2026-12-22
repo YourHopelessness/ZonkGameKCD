@@ -151,8 +151,7 @@ main {
 }
 
 .note dl,
-.note dd,
-.note p {
+.note dd {
   margin: 0;
 }
 
@@ -180,11 +179,29 @@ main {
   font-weight: 700;
 }
 
-.note p {
-  margin-top: 8px;
-  font-size: 24px;
-  line-height: 26px;
-  font-weight: 700;
+/* On the beam between the halves of the board, between the hinges */
+.strip {
+  position: absolute;
+  left: 720px;
+  top: 450px;
+  display: flex;
+  gap: 12px;
+  width: max-content;
+  max-width: 476px;
+  padding: 3px 20px 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+  background: linear-gradient(#e9d3a0, #cfae72);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 60%);
+  color: #2c1c12;
+  font: 700 24px/28px Caveat, 'Segoe Script', cursive;
+  white-space: nowrap;
+}
+
+.strip button {
+  color: #8c1d12;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .link {
@@ -198,7 +215,7 @@ main {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 226px;
+  width: 240px;
   transform: scale(var(--scale)) translate(-18px, -18px);
   transform-origin: 100% 100%;
   text-shadow:

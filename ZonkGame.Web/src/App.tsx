@@ -165,6 +165,17 @@ export function App() {
               </button>
             ),
         )}
+
+        {table?.message && (
+          <div className="strip">
+            <span aria-live="polite">{table.message}</span>
+            {game.isStalled && (
+              <button type="button" onClick={game.retry}>
+                Ещё раз
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {table && (
@@ -188,12 +199,6 @@ export function App() {
               <dd>{selectedScore ? `+${selectedScore}` : 0}</dd>
             </div>
           </dl>
-          <p aria-live="polite">{table.message}</p>
-          {game.isStalled && (
-            <button type="button" className="link" onClick={game.retry}>
-              Попробовать ещё раз
-            </button>
-          )}
         </section>
       )}
 
@@ -221,7 +226,7 @@ export function App() {
             <span>
               <kbd>Q</kbd>
             </span>
-            забрать очки
+            отложить и закончить ход
           </button>
           <button type="button" className={game.isOver ? 'hint' : undefined} onClick={game.openChoice}>
             <span>

@@ -1,6 +1,9 @@
 export type ExpectedAction = 'None' | 'SelectDice' | 'Decide'
 
 export type GameEventType =
+  /** Three dice of each player, the bigger sum goes first. A tie is thrown again */
+  | 'OpeningRolled'
+  | 'FirstPlayerChosen'
   | 'TurnStarted'
   | 'DiceRolled'
   | 'TurnFailed'

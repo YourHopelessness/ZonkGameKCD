@@ -1,4 +1,5 @@
 import type { GameEvent, PlayState } from './api'
+import { calculateScore } from './score'
 
 export interface Die {
   value: number
@@ -27,6 +28,8 @@ export interface Table {
   you: Side
   opponent: Side
   message: string
+  /** Sums of the throw for the first move, until the first turn starts */
+  firstMove: { you?: number; opponent?: number } | null
 }
 
 const DICE_COUNT = 6
@@ -51,6 +54,7 @@ export function createTable(state: PlayState): Table {
     you: { total: 0, turn: 0, dice: createDice() },
     opponent: { total: 0, turn: 0, dice: createDice() },
     message: '',
+    firstMove: null,
   }
 }
 
@@ -91,36 +95,66 @@ function setAside(dice: Die[], values: number[]): Die[] {
 export function applyEvent(table: Table, event: GameEvent): Table {
   const isYou = event.playerId === table.youId
   const key = isYou ? 'you' : 'opponent'
+  let { firstMove } = table
   const before = table[key]
   let { dice } = before
   let { message } = table
+  const otherKey = isYou ? 'opponent' : 'you'
+  let other = table[otherKey]
 
   switch (event.type) {
+    case 'OpeningRolled': {
+      const sum = event.dice.reduce((a, b) => a + b, 0)
+      // Both sums are known, so this is another throw after a tie
+      const isNew = !firstMove || (firstMove.you !== undefined && firstMove.opponent !== undefined)
+      // Only these three dice are on the half of the player
+      if (!firstMove) other = { ...other, dice: hideAll(other.dice) }
+      firstMove = { ...(isNew ? {} : firstMove), [key]: sum }
+      dice = throwDice(hideAll(dice), event.dice)
+      message = getFirstMoveMessage(firstMove)
+      break
+    }
+    case 'FirstPlayerChosen':
+      message = isYou ? 'Первый ход ваш' : 'Первый ход за соперником'
+      break
     case 'DiceRolled':
+      // The dice thrown for the first move are no longer needed
+      if (firstMove) other = { ...other, dice: hideAll(other.dice) }
+      firstMove = null
       dice = throwDice(dice, event.dice)
       message = isYou ? 'Ваш ход' : 'Ходит соперник'
       break
     case 'DiceSelected':
       dice = setAside(dice, event.dice)
+      if (!isYou) message = `Соперник отложил ${event.dice.toSorted().join(', ')}: +${calculateScore(event.dice)}`
       break
     case 'TurnFailed':
       message = isYou ? 'Зонк! Очки за ход сгорели' : 'У соперника зонк'
       break
     case 'TurnStopped':
-      message = `${isYou ? 'Вы забрали' : 'Соперник забрал'} ${event.turnScore}`
+      message = `${isYou ? 'Вы закончили ход' : 'Соперник закончил ход'}: +${event.turnScore}`
       break
     case 'GameOver':
       message = isYou ? 'Вы победили!' : 'Соперник победил'
       break
   }
 
-  return { ...table, message, [key]: { total: event.totalScore, turn: event.turnScore, dice } }
+  return { ...table, message, firstMove, [otherKey]: other, [key]: { total: event.totalScore, turn: event.turnScore, dice } }
+}
+
+function getFirstMoveMessage({ you, opponent }: { you?: number; opponent?: number }): string {
+  const parts = [you !== undefined && `вы ${you}`, opponent !== undefined && `соперник ${opponent}`].filter(Boolean)
+  return `Кто ходит первым: ${parts.join(', ')}${you === opponent ? '. Ещё раз!' : ''}`
 }
 
 /** How long to look at the table after the event, ms */
 export function getPause(table: Table, event: GameEvent): number {
   const isYou = event.playerId === table.youId
   switch (event.type) {
+    case 'OpeningRolled':
+      return 1600
+    case 'FirstPlayerChosen':
+      return 1800
     case 'DiceRolled':
       return isYou ? 900 : 3000
     case 'DiceSelected':
@@ -160,6 +194,7 @@ const hideAll = (dice: Die[]) => dice.map((die) => ({ ...die, held: null, select
 export function settle(table: Table, state: PlayState): Table {
   return {
     ...table,
+    firstMove: null,
     you: { ...table.you, total: state.you.totalScore, turn: state.you.turnScore },
     opponent: { ...table.opponent, total: state.opponent.totalScore, turn: state.opponent.turnScore },
     message: getMessage(state),
@@ -175,7 +210,7 @@ function getMessage(state: PlayState): string {
     case 'SelectDice':
       return 'Ваш ход'
     case 'Decide':
-      return 'Бросить ещё или забрать очки?'
+      return 'Бросить ещё или закончить ход?'
     default:
       return 'Соперник не отвечает'
   }

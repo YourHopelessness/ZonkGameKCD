@@ -96,3 +96,31 @@ test('takes the dice of the opponent apart from yours', () => {
   expect(table.opponent.dice.filter(isLoose).map((die) => die.value)).toEqual([2, 2, 3])
   expect(table.opponent.turn).toBe(500)
 })
+
+test('shows the throw for the first move, throws again after a tie', () => {
+  const bot = { playerId: 'bot' }
+  const first = play(event('OpeningRolled', [1, 2, 3]))
+  expect(first.message).toBe('Кто ходит первым: вы 6')
+  expect(loose(first)).toEqual([1, 2, 3])
+  expect(first.opponent.dice.some(isLoose)).toBe(false)
+
+  const tie = applyEvent(first, event('OpeningRolled', [2, 2, 2], bot))
+  expect(tie.message).toBe('Кто ходит первым: вы 6, соперник 6. Ещё раз!')
+
+  const second = applyEvent(tie, event('OpeningRolled', [1, 1, 1]))
+  expect(second.message).toBe('Кто ходит первым: вы 3')
+
+  const chosen = [event('OpeningRolled', [6, 6, 5], bot), event('FirstPlayerChosen', [], bot)].reduce(applyEvent, second)
+  expect(chosen.message).toBe('Первый ход за соперником')
+
+  const turn = applyEvent(chosen, event('DiceRolled', [1, 2, 3, 4, 6, 6], bot))
+  expect(turn.opponent.dice.filter(isLoose)).toHaveLength(6)
+  expect(loose(turn)).toEqual([])
+})
+
+test('tells what the opponent set aside', () => {
+  const bot = { playerId: 'bot' }
+  const table = play(event('DiceRolled', [1, 5, 3, 4, 6, 6], bot), event('DiceSelected', [1, 5], bot))
+
+  expect(table.message).toBe('Соперник отложил 1, 5: +150')
+})
