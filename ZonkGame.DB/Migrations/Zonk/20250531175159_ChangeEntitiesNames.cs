@@ -27,7 +27,7 @@ namespace ZonkGame.DB.Migrations.Zonk
                 table: "GamePlayers");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_Game_Players",
+                name: "FK_Games_Players_WinnerId",
                 table: "Games");
 
             migrationBuilder.DropPrimaryKey(
@@ -117,6 +117,11 @@ namespace ZonkGame.DB.Migrations.Zonk
                 table: "game",
                 newName: "winner_id");
 
+            migrationBuilder.RenameIndex(
+                name: "IX_Games_WinnerId",
+                table: "game",
+                newName: "ix_game_winner_id");
+
             migrationBuilder.RenameColumn(
                 name: "Id",
                 table: "game_player",
@@ -200,22 +205,22 @@ namespace ZonkGame.DB.Migrations.Zonk
             migrationBuilder.RenameColumn(
                 name: "GameId",
                 table: "game_audit",
-                newName: "player_id");
+                newName: "game_id");
 
             migrationBuilder.RenameColumn(
                 name: "CurrentPlayerId",
                 table: "game_audit",
-                newName: "game_id");
+                newName: "player_id");
 
             migrationBuilder.RenameIndex(
                 name: "IX_GameAudits_GameId",
                 table: "game_audit",
-                newName: "ix_game_audit_player_id");
+                newName: "ix_game_audit_game_id");
 
             migrationBuilder.RenameIndex(
                 name: "IX_GameAudits_CurrentPlayerId",
                 table: "game_audit",
-                newName: "ix_game_audit_game_id");
+                newName: "ix_game_audit_player_id");
 
             migrationBuilder.AddPrimaryKey(
                 name: "pk_player",
@@ -243,7 +248,30 @@ namespace ZonkGame.DB.Migrations.Zonk
                 column: "winner_id",
                 principalTable: "player",
                 principalColumn: "id");
-            
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_game_audit_game_game_id",
+                table: "game_audit",
+                column: "game_id",
+                principalTable: "game",
+                principalColumn: "id",
+                onDelete: ReferentialAction.Cascade);
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_game_audit_player_player_id",
+                table: "game_audit",
+                column: "player_id",
+                principalTable: "player",
+                principalColumn: "id",
+                onDelete: ReferentialAction.Cascade);
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_game_player_game_game_id",
+                table: "game_player",
+                column: "game_id",
+                principalTable: "game",
+                principalColumn: "id",
+                onDelete: ReferentialAction.Cascade);
 
             migrationBuilder.AddForeignKey(
                 name: "fk_game_player_player_player_id",
@@ -412,22 +440,22 @@ namespace ZonkGame.DB.Migrations.Zonk
             migrationBuilder.RenameColumn(
                 name: "player_id",
                 table: "GameAudits",
-                newName: "GameId");
+                newName: "CurrentPlayerId");
 
             migrationBuilder.RenameColumn(
                 name: "game_id",
                 table: "GameAudits",
-                newName: "CurrentPlayerId");
+                newName: "GameId");
 
             migrationBuilder.RenameIndex(
                 name: "ix_game_audit_player_id",
                 table: "GameAudits",
-                newName: "IX_GameAudits_GameId");
+                newName: "IX_GameAudits_CurrentPlayerId");
 
             migrationBuilder.RenameIndex(
                 name: "ix_game_audit_game_id",
                 table: "GameAudits",
-                newName: "IX_GameAudits_CurrentPlayerId");
+                newName: "IX_GameAudits_GameId");
 
             migrationBuilder.RenameColumn(
                 name: "id",

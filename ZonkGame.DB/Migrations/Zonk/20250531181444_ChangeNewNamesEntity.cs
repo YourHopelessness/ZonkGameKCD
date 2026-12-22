@@ -10,6 +10,10 @@ namespace ZonkGame.DB.Migrations.Zonk
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropForeignKey(
+                name: "fk_game_audit_player_player_id",
+                table: "game_audit");
+
             migrationBuilder.RenameColumn(
                 name: "player_id",
                 table: "game_audit",
@@ -19,6 +23,14 @@ namespace ZonkGame.DB.Migrations.Zonk
                 name: "ix_game_audit_player_id",
                 table: "game_audit",
                 newName: "ix_game_audit_current_player_id");
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_game_audit_player_current_player_id",
+                table: "game_audit",
+                column: "current_player_id",
+                principalTable: "player",
+                principalColumn: "id",
+                onDelete: ReferentialAction.Cascade);
         }
 
         /// <inheritdoc />
