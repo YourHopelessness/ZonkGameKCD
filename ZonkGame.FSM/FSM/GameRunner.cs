@@ -10,6 +10,15 @@ namespace ZonkGameCore.FSM
     public static class GameRunner
     {
         /// <summary>
+        /// How the first player of a new game was chosen
+        /// </summary>
+        public static List<GameEvent> GetOpeningEvents(GameContext context) =>
+        [
+            .. context.OpeningThrows.Select(x => CreateEvent(GameEventType.OpeningRolled, x.Player, x.Dice)),
+            CreateEvent(GameEventType.FirstPlayerChosen, context.Players[0])
+        ];
+
+        /// <summary>
         /// Makes steps one by one and collects what happened
         /// </summary>
         /// <param name="fsm">The game</param>
@@ -41,14 +50,8 @@ namespace ZonkGameCore.FSM
         private static void AddEvents(
             ZonkStateMachine fsm, Type handledState, PlayerState player, List<GameEvent> events)
         {
-            void Add(GameEventType type, IEnumerable<int>? dice = null) => events.Add(new GameEvent(
-                type,
-                player.PlayerId,
-                player.PlayerName,
-                [.. dice ?? []],
-                player.TurnScore,
-                player.TotalScore,
-                player.RemainingDice));
+            void Add(GameEventType type, IEnumerable<int>? dice = null) =>
+                events.Add(CreateEvent(type, player, dice));
 
             switch (handledState.Name)
             {
@@ -77,5 +80,15 @@ namespace ZonkGameCore.FSM
                     break;
             }
         }
+
+        private static GameEvent CreateEvent(
+            GameEventType type, PlayerState player, IEnumerable<int>? dice = null) => new(
+                type,
+                player.PlayerId,
+                player.PlayerName,
+                [.. dice ?? []],
+                player.TurnScore,
+                player.TotalScore,
+                player.RemainingDice);
     }
 }

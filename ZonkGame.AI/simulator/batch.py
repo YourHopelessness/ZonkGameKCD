@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from simulator import rules
+from simulator import opening, rules
 
 # Every score is a multiple of 50
 SCORE_STEP = 50
@@ -125,7 +125,7 @@ class BatchGames:
         randomized = games[self.rng.random(count) < self.random_start_share]
         steps = self.target // SCORE_STEP
         self.left[randomized] = SCORE_STEP * self.rng.integers(1, steps + 1, (len(randomized), 2))
-        self.current[games] = self.rng.integers(0, 2, count)
+        self.current[games] = opening.first_players(count, self.rng)
         self.turn_score[games] = 0
         self.dice[games] = rules.DICE_COUNT
 

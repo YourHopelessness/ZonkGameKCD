@@ -28,6 +28,7 @@ namespace ZonkGameCore.Observer
         protected string RollDiceMessage = "The player {0} threw the dices: {1}";
         protected string StartGameMessage = "The beginning of the new game. Target account {0}. Player {1}";
         protected string ErrorMessage = "Error in the game: {0}";
+        protected string OpeningThrowMessage = "The player {0} threw {1} for the first turn";
         protected string NewTurnMessage = "New move of the player {0}";
 
         public void SetGameContext(GameContext context)
@@ -62,6 +63,11 @@ namespace ZonkGameCore.Observer
                 [.. _context.Players.Select(x => x.PlayerId)],
                 GameModeDefiner.GetGameMode(_context.Players.Select(x => x.PlayerType)),
                 nameof(StartTurnState));
+
+            foreach (var (player, dice) in _context.OpeningThrows)
+            {
+                Info(string.Format(OpeningThrowMessage, player.PlayerName, string.Join(", ", dice)));
+            }
 
             Info(string.Format(
                 StartGameMessage,
