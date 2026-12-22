@@ -1,8 +1,11 @@
 services:
-  # Has no password, so it is open only to the other containers
+  # To use your own password, put REDIS_PASSWORD=... into the file .env
   redis:
     image: redis:latest
     container_name: redis-zonk
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-zonkRedis123}"]
+    ports:
+      - "6379:6379"
     networks:
       - backend
     restart: always
@@ -11,8 +14,7 @@ services:
     image: redis/redisinsight:latest
     container_name: redisinsight-zonk
     ports:
-      # Shows everything in Redis without a login, so only for this computer
-      - "127.0.0.1:5540:5540"
+      - "5540:5540"
     networks:
       - backend
     restart: always
@@ -21,8 +23,6 @@ services:
     volumes:
       - redisinsight-data:/var/lib/redisinsight/data
 
-  # The login and the password are in .env. They work only for a new volume,
-  # in an existing database change the password with \password in psql
   postgres:
     image: postgres:17
     container_name: postgres-zonk
@@ -32,13 +32,13 @@ services:
       - backend
     restart: always
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the password in .env}
+      POSTGRES_USER: zonk_admin
+      POSTGRES_PASSWORD: admin123
       POSTGRES_DB: zonk_app_db
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U zonk_admin -d postgres"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -70,7 +70,7 @@ services:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      AuthConfiguration__ConnectionStrings__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      AuthConfiguration__ConnectionStrings__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=zonk_admin;Password=admin123
       AuthConfiguration__AllowHttp: "true"
       AuthConfiguration__Issuer: http://auth:8080/
       ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
@@ -99,9 +99,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       GameZonkConfiguration__AIChannelAdress: http://ai:50051
-      GameZonkConfiguration__RedisConnectionString: redis:6379
-      GameZonkConfiguration__DbConnection: Host=postgres;Port=5432;Database=zonk_game;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
-      GameZonkConfiguration__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      GameZonkConfiguration__RedisConnectionString: redis:6379,password=${REDIS_PASSWORD:-zonkRedis123}
+      GameZonkConfiguration__DbConnection: Host=postgres;Port=5432;Database=zonk_game;Username=zonk_admin;Password=admin123
+      GameZonkConfiguration__AuthDbConnection: Host=postgres;Port=5432;Database=zonk_accounts;Username=zonk_admin;Password=admin123
       ExternalApiConfiguration__AuthApi__AuthApiAddress: http://auth:8080
       ExternalApiConfiguration__AuthApi__AuthApiPublicAddress: http://localhost:5093
 
