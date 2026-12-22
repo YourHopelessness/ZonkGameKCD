@@ -365,3 +365,6 @@ FodyWeavers.xsd
 *.keras
 *.png
 /ZonkGame.AI/models/
+
+# Passwords for docker compose
+.env
