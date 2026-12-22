@@ -1,0 +1,92 @@
+"""Players for BatchGames. A player returns the chosen selection and whether to take the points."""
+
+from __future__ import annotations
+
+from typing import Callable, NamedTuple
+
+import numpy as np
+
+from simulator.batch import BatchGames, RollOptions
+from simulator.rules import DICE_COUNT
+from trainer.network import ValueNetwork
+
+
+class Moves(NamedTuple):
+    choice: np.ndarray
+    bank: np.ndarray
+
+
+Player = Callable[[BatchGames, RollOptions], Moves]
+
+
+class MoveValues(NamedTuple):
+    """Chance to win after each move, -1 if the move is not available."""
+
+    bank: np.ndarray
+    risk: np.ndarray
+
+    def best(self) -> np.ndarray:
+        return np.maximum(self.bank, self.risk).max(axis=1)
+
+    def best_moves(self) -> Moves:
+        return self._moves(np.concatenate(self, axis=1).argmax(axis=1))
+
+    def random_moves(self, rng: np.random.Generator) -> Moves:
+        values = np.concatenate(self, axis=1)
+        return self._moves(np.where(values >= 0, rng.random(values.shape), -1).argmax(axis=1))
+
+    def _moves(self, index: np.ndarray) -> Moves:
+        columns = self.bank.shape[1]
+        return Moves(index % columns, index < columns)
+
+
+def move_values(network: ValueNetwork, games: BatchGames, options: RollOptions) -> MoveValues:
+    """Values every move by the position it leads to."""
+    bank = np.where(options.wins, 1.0, -1.0)
+    risk = np.full(options.valid.shape, -1.0)
+
+    rows, columns = np.nonzero(options.valid & ~options.wins)
+    if len(rows):
+        my_left = games.my_left[rows]
+        opponent_left = games.opponent_left[rows]
+        turn_score = options.turn_score[rows, columns]
+        # The points are taken: the opponent rolls next, and their loss is our win
+        bank[rows, columns] = 1 - turn_start_value(network, opponent_left, my_left - turn_score)
+        # The points stay at risk: we roll again
+        risk[rows, columns] = network.predict(
+            my_left, opponent_left, turn_score, options.dice[rows, columns])
+    return MoveValues(bank, risk)
+
+
+def turn_start_value(network: ValueNetwork, my_left: np.ndarray, opponent_left: np.ndarray) -> np.ndarray:
+    """Chance to win for a player who starts a turn."""
+    count = len(my_left)
+    return network.predict(
+        my_left, opponent_left, np.zeros(count, np.int64), np.full(count, DICE_COUNT))
+
+
+def network_player(network: ValueNetwork) -> Player:
+    """Always makes the move with the best chance to win."""
+    return lambda games, options: move_values(network, games, options).best_moves()
+
+
+def random_player(rng: np.random.Generator) -> Player:
+    """Takes random scoring dice and stops with probability 1/2."""
+
+    def play(games: BatchGames, options: RollOptions) -> Moves:
+        choice = np.where(options.valid, rng.random(options.valid.shape), -1).argmax(axis=1)
+        return Moves(choice, rng.random(games.size) < 0.5)
+
+    return play
+
+
+def simple_player(threshold: int = 300) -> Player:
+    """Takes the most expensive dice and stops at the threshold, but never with six dice to throw."""
+
+    def play(games: BatchGames, options: RollOptions) -> Moves:
+        # The first selection is the most expensive one
+        choice = np.zeros(games.size, np.int64)
+        enough = (options.turn_score[:, 0] >= threshold) & (options.dice[:, 0] < DICE_COUNT)
+        return Moves(choice, enough | options.wins[:, 0])
+
+    return play

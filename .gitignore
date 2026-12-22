@@ -364,3 +364,4 @@ FodyWeavers.xsd
 /ZonkGame.AI/zonkenv
 *.keras
 *.png
+/ZonkGame.AI/models/
