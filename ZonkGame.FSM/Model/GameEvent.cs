@@ -8,6 +8,13 @@ namespace ZonkGameCore.Model
     [JsonConverter(typeof(JsonStringEnumConverter<GameEventType>))]
     public enum GameEventType
     {
+        /// <summary>
+        /// The player threw three dice for the first turn. The events come in pairs, one for each player,
+        /// a new pair follows equal sums. Only a new game has them
+        /// </summary>
+        OpeningRolled,
+        /// <summary>The player has the larger sum and goes first</summary>
+        FirstPlayerChosen,
         /// <summary>The player starts the turn</summary>
         TurnStarted,
         /// <summary>The player threw the dice</summary>

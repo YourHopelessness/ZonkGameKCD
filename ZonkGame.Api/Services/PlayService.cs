@@ -60,7 +60,8 @@ namespace ZonkGameApi.Services
             ]);
             await store.SaveGameStateAsync(RedisGameStateStore.Map(game));
 
-            return await locks.RunAsync(game.GameId, () => RunAsync(game, person.Id));
+            return await locks.RunAsync(game.GameId, () => RunAsync(
+                game, person.Id, GameRunner.GetOpeningEvents(game.GameContext)));
         }
 
         /// <inheritdoc />
@@ -115,9 +116,10 @@ namespace ZonkGameApi.Services
         /// <summary>
         /// Plays until the next decision of the person and tells everyone who watches the game
         /// </summary>
-        private async Task<PlayStateResponse> RunAsync(ZonkStateMachine game, Guid personId)
+        private async Task<PlayStateResponse> RunAsync(
+            ZonkStateMachine game, Guid personId, List<GameEvent>? events = null)
         {
-            List<GameEvent> events = [];
+            events ??= [];
             var isOpponentUnavailable = false;
             try
             {

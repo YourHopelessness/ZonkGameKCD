@@ -1,3 +1,4 @@
+using ZonkGameCore.FSM;
 using ZonkGameCore.Model;
 
 namespace ZonkGameCore.Context
@@ -12,11 +13,15 @@ namespace ZonkGameCore.Context
             List<InputPlayerModel> players,
             Guid gameId)
         {
-            Players = [new(players[0]), new(players[1])];
             TargetScore = targetScore;
 
-            var rnd = new Random();
-            Players = [.. Players.OrderBy(x => rnd.Next())];
+            PlayerState first = new(players[0]), second = new(players[1]);
+            var opening = new OpeningRoll(() => Random.Shared.Next(1, 7));
+            OpeningThrows = [.. opening.Throws.SelectMany(
+                x => new (PlayerState, int[])[] { (first, x.First), (second, x.Second) })];
+
+            // The players go in the order of their turns
+            Players = opening.WinnerIndex == 0 ? [first, second] : [second, first];
             CurrentPlayer = Players[0];
 
             GameId = gameId;
@@ -45,6 +50,11 @@ namespace ZonkGameCore.Context
 
         /// <summary>The current throw</summary>
         public IEnumerable<int> CurrentRoll { get; set; } = [];
+
+        /// <summary>
+        /// The throws that decided who goes first, a pair for every attempt. Empty for a loaded game
+        /// </summary>
+        public IReadOnlyList<(PlayerState Player, int[] Dice)> OpeningThrows { get; } = [];
 
         /// <summary>The dice set aside by the last selection, not stored between requests</summary>
         public IReadOnlyList<int> LastSelectedDice { get; set; } = [];

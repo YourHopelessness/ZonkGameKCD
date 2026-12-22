@@ -26,7 +26,7 @@ def win_rate(
     rng: np.random.Generator | None = None,
     max_steps: int = 20_000,
 ) -> WinRate:
-    """Plays whole games from zero, the first turn is random. The first result of every game counts."""
+    """Plays whole games from zero, the dice decide who goes first. The first result of every game counts."""
     batch = BatchGames(games, target, rng=rng)
     winners = np.full(games, -1)
 

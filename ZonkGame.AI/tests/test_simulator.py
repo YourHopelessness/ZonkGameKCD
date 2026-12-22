@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from scripts.export_dice_rules import FIXTURE_PATH, dice_rules
-from simulator import rules
+from simulator import opening, rules
 from simulator.batch import BatchGames
 from simulator.game import Decision, Game, play
 
@@ -87,6 +87,29 @@ def cautious(view, roll):
     """Takes everything and stops at 300 points."""
     best = max(rules.best_selections(roll), key=lambda s: (s.score, len(s.dice)))
     return Decision(best.dice, view.turn_score + best.score >= 300)
+
+
+class FixedDice:
+    def __init__(self, dice):
+        self._dice = iter(dice)
+
+    def randint(self, low, high):
+        return next(self._dice)
+
+
+@pytest.mark.parametrize("dice, first", [
+    ([6, 5, 1, 4, 4, 3], 0),
+    ([1, 1, 1, 1, 1, 2], 1),
+    ([6, 3, 1, 4, 4, 2, 1, 1, 1, 6, 6, 6], 1),  # 10 and 10 are thrown again
+])
+def test_larger_opening_sum_goes_first(dice, first):
+    assert opening.first_player(FixedDice(dice)) == first
+
+
+def test_opening_gives_equal_chances():
+    first = opening.first_players(100_000, np.random.default_rng(0))
+    assert set(first) == {0, 1}
+    assert abs(first.mean() - 0.5) < 0.01
 
 
 def test_play_returns_a_winner_for_both_seats():

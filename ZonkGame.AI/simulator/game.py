@@ -7,7 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple, Sequence
 
-from simulator import rules
+from simulator import opening, rules
 
 
 class TurnView(NamedTuple):
@@ -113,12 +113,18 @@ class Game:
 def play(
     policies: tuple[Policy, Policy],
     target: int,
-    first: int = 0,
+    first: int | None = None,
     rng: random.Random | None = None,
     max_rolls: int = 100_000,
 ) -> int:
-    """Play the game to the end and return the index of the winner."""
-    game = Game(target, current=first, rng=rng or random.Random())
+    """Play the game to the end and return the index of the winner.
+
+    Without `first` the players throw dice for the first turn.
+    """
+    rng = rng or random.Random()
+    if first is None:
+        first = opening.first_player(rng)
+    game = Game(target, current=first, rng=rng)
     for _ in range(max_rolls):
         policy = policies[game.current]
         view = game.view()
