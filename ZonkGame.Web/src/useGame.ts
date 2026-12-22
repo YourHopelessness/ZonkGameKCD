@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
-import { applyEvent, createTable, getPause, isLoose, isSameDice, restoreTable, settle, type Table } from './table'
+import { applyEvent, createTable, getFrames, isLoose, isSameDice, restoreTable, settle, type Table } from './table'
 
 const TABLE_KEY = 'zonk.table'
 
@@ -56,12 +56,13 @@ export function useGame() {
 
       let current = before
       for (const event of next.events) {
-        current = applyEvent(current, event)
-        const pause = getPause(current, event)
-        if (!pause) continue
-        putTable(current)
-        await sleep(pause)
-        check()
+        for (const frame of getFrames(current, event)) {
+          current = frame.table
+          if (!frame.pause) continue
+          putTable(current)
+          await sleep(frame.pause)
+          check()
+        }
       }
       putTable(current)
     },
@@ -196,7 +197,6 @@ export function useGame() {
     /** The move of the opponent was interrupted, or the game did not load */
     isStalled: !isBusy && table !== null && (!state || (state.expectedAction === 'None' && !state.isGameOver)),
     table,
-    selected,
     canSelect,
     canAct,
     act,

@@ -128,26 +128,28 @@ main {
 .paper {
   color: #2c1c12;
   font-family: Caveat, 'Segoe Script', cursive;
-  background: url(./assets/note.webp) center / 100% 100%;
 }
 
 .note {
   position: absolute;
   left: 0;
-  top: 0;
   width: 310px;
-  height: 380px;
-  padding: 32px 44px;
+  height: 250px;
+  padding: 44px 48px 0 46px;
+}
+
+.note.opponent {
+  top: 0;
+  background: url(./assets/note-opponent.webp) center / 100% 100%;
   transform: scale(var(--scale)) translate(20px, 14px) rotate(-2.5deg);
   transform-origin: 0 0;
 }
 
-.note h2 {
-  margin: 0 0 6px;
-  padding-bottom: 2px;
-  border-bottom: 2px solid rgb(44 28 18 / 55%);
-  font-size: 32px;
-  line-height: 38px;
+.note.you {
+  bottom: 0;
+  background: url(./assets/note-you.webp) center / 100% 100%;
+  transform: scale(var(--scale)) translate(20px, -10px) rotate(1.8deg);
+  transform-origin: 0 100%;
 }
 
 .note dl,
@@ -158,20 +160,17 @@ main {
 .note dl div {
   display: flex;
   justify-content: space-between;
-  font-size: 28px;
-  line-height: 38px;
+  font-size: 30px;
+  line-height: 40px;
 }
 
 .note dl .total {
-  font-size: 34px;
-  line-height: 44px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid rgb(44 28 18 / 50%);
+  font-size: 38px;
+  line-height: 46px;
   font-weight: 700;
-}
-
-.note dl .turn {
-  margin-top: 14px;
-  padding-top: 6px;
-  border-top: 2px solid rgb(44 28 18 / 40%);
 }
 
 .note dl .chosen {
@@ -264,6 +263,11 @@ kbd {
   outline-offset: 2px;
 }
 
+/* The frame of the cursor shows the focus */
+.die:focus-visible {
+  outline: none;
+}
+
 .veil {
   position: absolute;
   inset: 0;
@@ -280,6 +284,7 @@ kbd {
   min-height: 510px;
   margin: auto;
   padding: 40px 56px;
+  background: url(./assets/note.webp) center / 100% 100%;
   font-size: 26px;
   line-height: 32px;
 }

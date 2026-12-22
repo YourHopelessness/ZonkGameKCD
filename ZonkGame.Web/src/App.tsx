@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
 import { LoginDialog, NewGameDialog } from './Dialogs'
-import { calculateScore } from './score'
-import { isLoose, type Die } from './table'
+import { getSelectedScore, isLoose, type Die, type Side } from './table'
 import { useGame } from './useGame'
 
 /** Places of the dice on the picture of the table, 1440 x 900 */
@@ -50,6 +49,31 @@ function DieFace({ die, place, isYours }: { die: Die; place: number; isYours: bo
           : 'none',
       }}
     />
+  )
+}
+
+function Note({ side, owner, isHidden }: { side: Side; owner: 'you' | 'opponent'; isHidden: boolean }) {
+  return (
+    <section
+      className={`note ${owner}`}
+      aria-label={owner === 'you' ? 'Ваш счёт' : 'Счёт соперника'}
+      inert={isHidden}
+    >
+      <dl>
+        <div className="total">
+          <dt>Всего</dt>
+          <dd>{side.total}</dd>
+        </div>
+        <div>
+          <dt>Раунд</dt>
+          <dd>{side.turn}</dd>
+        </div>
+        <div className="chosen">
+          <dt>Выбрано</dt>
+          <dd>{getSelectedScore(side)}</dd>
+        </div>
+      </dl>
+    </section>
   )
 }
 
@@ -120,8 +144,6 @@ export function App() {
     if (isCursorLost) setCursor(Math.max(0, dice.findIndex(isLoose)))
   }, [isCursorLost, dice])
 
-  const selectedScore = calculateScore(game.selected)
-
   return (
     <main style={{ '--scale': scale } as CSSProperties}>
       <div className="table" inert={isDialogOpen}>
@@ -130,7 +152,7 @@ export function App() {
             !die.hidden && (
               <div
                 key={i}
-                className="die"
+                className={die.selected ? 'die selected' : 'die'}
                 role="img"
                 aria-label={`Кость соперника: ${die.value}${die.held === null ? '' : ', отложена'}`}
                 style={getDieStyle(die, i, false)}
@@ -178,29 +200,8 @@ export function App() {
         )}
       </div>
 
-      {table && (
-        <section className="note" aria-label="Счёт" inert={isDialogOpen}>
-          <h2>Играем до {table.target}</h2>
-          <dl>
-            <div className="total">
-              <dt>Вы</dt>
-              <dd>{table.you.total}</dd>
-            </div>
-            <div className="total">
-              <dt>Соперник</dt>
-              <dd>{table.opponent.total}</dd>
-            </div>
-            <div className="turn">
-              <dt>За этот ход</dt>
-              <dd>{table.you.turn || table.opponent.turn}</dd>
-            </div>
-            <div className="chosen">
-              <dt>Выбрано</dt>
-              <dd>{selectedScore ? `+${selectedScore}` : 0}</dd>
-            </div>
-          </dl>
-        </section>
-      )}
+      {table && <Note side={table.opponent} owner="opponent" isHidden={isDialogOpen} />}
+      {table && <Note side={table.you} owner="you" isHidden={isDialogOpen} />}
 
       {table && (
         <nav className="keys" aria-label="Управление" inert={isDialogOpen}>

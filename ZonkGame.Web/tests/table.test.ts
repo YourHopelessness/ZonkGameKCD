@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GameEvent, GameEventType, PlayState } from '../src/api'
-import { applyEvent, createTable, isLoose, restoreTable, type Table } from '../src/table'
+import { applyEvent, createTable, getFrames, getSelectedScore, isLoose, restoreTable, type Table } from '../src/table'
 
 const state = (fields: Partial<PlayState> = {}): PlayState => ({
   gameId: 'game',
@@ -123,4 +123,16 @@ test('tells what the opponent set aside', () => {
   const table = play(event('DiceRolled', [1, 5, 3, 4, 6, 6], bot), event('DiceSelected', [1, 5], bot))
 
   expect(table.message).toBe('Соперник отложил 1, 5: +150')
+})
+
+test('shows the choice of the opponent before the dice are set aside', () => {
+  const bot = { playerId: 'bot' }
+  const table = play(event('DiceRolled', [1, 5, 5, 4, 6, 6], bot))
+
+  const [choice, result] = getFrames(table, event('DiceSelected', [5, 1], bot)).map((frame) => frame.table)
+
+  expect(choice.opponent.dice.map((die) => die.selected)).toEqual([true, true, false, false, false, false])
+  expect(getSelectedScore(choice.opponent)).toBe(150)
+  expect(getSelectedScore(result.opponent)).toBe(0)
+  expect(result.opponent.dice.filter((die) => die.held !== null).map((die) => die.value)).toEqual([1, 5])
 })

@@ -92,6 +92,21 @@ function setAside(dice: Die[], values: number[]): Die[] {
   return next.map((die) => ({ ...die, selected: false }))
 }
 
+/** The server tells only the result, so show what the opponent chose before the dice are set aside */
+function selectForOpponent(table: Table, values: number[]): Table {
+  const rest = [...values]
+  const dice = table.opponent.dice.map((die) => {
+    const i = isLoose(die) ? rest.indexOf(die.value) : -1
+    if (i >= 0) rest.splice(i, 1)
+    return { ...die, selected: i >= 0 }
+  })
+  return { ...table, opponent: { ...table.opponent, dice } }
+}
+
+/** Points for the selected dice */
+export const getSelectedScore = (side: Side) =>
+  calculateScore(side.dice.filter((die) => die.selected).map((die) => die.value))
+
 export function applyEvent(table: Table, event: GameEvent): Table {
   const isYou = event.playerId === table.youId
   const key = isYou ? 'you' : 'opponent'
@@ -147,8 +162,23 @@ function getFirstMoveMessage({ you, opponent }: { you?: number; opponent?: numbe
   return `Кто ходит первым: ${parts.join(', ')}${you === opponent ? '. Ещё раз!' : ''}`
 }
 
+/** A table to look at for some time, ms */
+export interface Frame {
+  table: Table
+  pause: number
+}
+
+/** What to show for the event, the last frame is the table after it */
+export function getFrames(table: Table, event: GameEvent): Frame[] {
+  const next = applyEvent(table, event)
+  const frames = [{ table: next, pause: getPause(next, event) }]
+  if (event.type === 'DiceSelected' && event.playerId !== table.youId)
+    frames.unshift({ table: selectForOpponent(table, event.dice), pause: 1200 })
+  return frames
+}
+
 /** How long to look at the table after the event, ms */
-export function getPause(table: Table, event: GameEvent): number {
+function getPause(table: Table, event: GameEvent): number {
   const isYou = event.playerId === table.youId
   switch (event.type) {
     case 'OpeningRolled':
@@ -156,7 +186,7 @@ export function getPause(table: Table, event: GameEvent): number {
     case 'FirstPlayerChosen':
       return 1800
     case 'DiceRolled':
-      return isYou ? 900 : 3000
+      return isYou ? 900 : 1800
     case 'DiceSelected':
       return isYou ? 550 : 2000
     case 'TurnFailed':
