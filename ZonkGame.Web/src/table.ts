@@ -122,13 +122,13 @@ export function getPause(table: Table, event: GameEvent): number {
   const isYou = event.playerId === table.youId
   switch (event.type) {
     case 'DiceRolled':
-      return isYou ? 900 : 1500
+      return isYou ? 900 : 3000
     case 'DiceSelected':
-      return isYou ? 550 : 1000
+      return isYou ? 550 : 2000
     case 'TurnFailed':
-      return 1800
+      return isYou ? 1800 : 3600
     case 'TurnStopped':
-      return 1100
+      return isYou ? 1100 : 2200
     default:
       return 0
   }
