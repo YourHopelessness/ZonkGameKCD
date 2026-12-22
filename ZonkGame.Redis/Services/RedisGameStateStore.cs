@@ -105,7 +105,7 @@ namespace ZonkGameRedis.Services
                 p.PlayerInputHandler = p.PlayerType == PlayerTypeEnum.RealPlayer
                         ? new SignalRInputHandler(hub)
                         : p.PlayerType == PlayerTypeEnum.AIAgent
-                        ? new GrpcAgentInputHandler(channel.GetChannel())
+                        ? new GrpcAgentInputHandler(channel.GetChannel(), p.Difficulty)
                         : new RestInputHandler();
             });
 
@@ -144,6 +144,7 @@ namespace ZonkGameRedis.Services
                 IsWinner = p.IsWinner,
                 RemainingDice = p.RemainingDice,
                 PlayerType = p.PlayerType,
+                Difficulty = p.Difficulty,
                 IsCurrentPlayer = zfsm.GameContext.CurrentPlayer.PlayerId == p.PlayerId,
                 TurnsCount = p.TurnsCount,
             })],

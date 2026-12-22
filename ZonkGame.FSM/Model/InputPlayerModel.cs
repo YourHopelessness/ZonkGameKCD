@@ -9,7 +9,9 @@ namespace ZonkGameCore.Model
     /// <param name="name">The name of the player</param>
     /// <param name="inputHandler">User input handler</param>
     /// <param name="id">The player identifier</param>
-    public class InputPlayerModel(string name, IInputAsyncHandler inputHandler, PlayerTypeEnum playerType, Guid? id)
+    /// <param name="difficulty">How well the player plays, only for AI</param>
+    public class InputPlayerModel(string name, IInputAsyncHandler inputHandler, PlayerTypeEnum playerType, Guid? id,
+        DifficultyEnum difficulty = DifficultyEnum.Hard)
     {
         /// <summary>The player identifier</summary>
         public Guid PlayerId { get; set; } = id ?? Guid.NewGuid();
@@ -22,5 +24,8 @@ namespace ZonkGameCore.Model
 
         /// <summary>The type of player</summary>
         public PlayerTypeEnum PlayerType { get; set; } = playerType;
+
+        /// <summary>How well the player plays, only for AI</summary>
+        public DifficultyEnum Difficulty { get; set; } = difficulty;
     }
 }

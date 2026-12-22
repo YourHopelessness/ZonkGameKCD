@@ -78,11 +78,12 @@ namespace ZonkGameApi.Services
                 players.Add(new InputPlayerModel(
                        existingPlayer.PlayerName,
                        existingPlayer.PlayerType == PlayerTypeEnum.AIAgent
-                            ? new GrpcAgentInputHandler(_channel.GetChannel()) // gRPC calls with agent
+                            ? new GrpcAgentInputHandler(_channel.GetChannel(), player.Difficulty) // gRPC calls with agent
                             : existingPlayer.PlayerType == PlayerTypeEnum.RealPlayer ? new SignalRInputHandler(_hub) // Signalr interaction
                             : new RestInputHandler(),
                         existingPlayer.PlayerType,
-                        existingPlayer.Id));
+                        existingPlayer.Id,
+                        player.Difficulty));
             }
 
             await game.InitStartGame(request.TargetScore, players);

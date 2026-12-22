@@ -47,7 +47,7 @@ class SelfPlayTrainer:
         position = (games.my_left, games.opponent_left, games.turn_score, games.dice)
 
         options = games.roll()
-        values = move_values(self._expected_network, games, options)
+        values = move_values(self._expected_network, games.my_left, games.opponent_left, options)
         expected = values.best()
         failed = options.failed
         if failed.any():

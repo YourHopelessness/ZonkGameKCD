@@ -19,6 +19,7 @@ namespace ZonkGameCore.Context
             IsWinner = storedPlayer.IsWinner;
             PlayerInputHandler = storedPlayer.PlayerInputHandler;
             PlayerType = storedPlayer.PlayerType;
+            Difficulty = storedPlayer.Difficulty;
             TurnsCount = storedPlayer.TurnsCount;
         }
 
@@ -28,6 +29,7 @@ namespace ZonkGameCore.Context
             PlayerName = player.PlayerName;
             PlayerInputHandler = player.PlayerInputHandler;
             PlayerType = player.PlayerType;
+            Difficulty = player.Difficulty;
         }
 
         /// <summary>The player identifier</summary>
@@ -35,6 +37,9 @@ namespace ZonkGameCore.Context
 
         /// <summary>Whether a player is a bot</summary>
         public PlayerTypeEnum PlayerType { get; set; } = PlayerTypeEnum.RealPlayer;
+
+        /// <summary>How well the player plays, only for AI</summary>
+        public DifficultyEnum Difficulty { get; set; } = DifficultyEnum.Hard;
 
         /// <summary>The player input handler</summary>
         public IInputAsyncHandler PlayerInputHandler { get; set; }

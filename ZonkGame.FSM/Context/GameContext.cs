@@ -72,5 +72,18 @@ namespace ZonkGameCore.Context
         {
             return Players.FirstOrDefault(x => x != CurrentPlayer) ?? throw new InvalidOperationException("Failed to find the enemy");
         }
+
+        /// <summary>
+        /// Get what the current player knows when making a decision
+        /// </summary>
+        public TurnInfo GetTurnInfo()
+        {
+            return new TurnInfo(
+                CurrentPlayer.TotalScore,
+                GetOpponentPlayer().TotalScore,
+                CurrentPlayer.TurnScore,
+                CurrentPlayer.RemainingDice,
+                TargetScore);
+        }
     }
 }

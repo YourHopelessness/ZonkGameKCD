@@ -12,7 +12,10 @@ namespace ZonkGameCore.FSM.States
         {
             // Question about the continuation of the game
             var desision = await _fsm.GameContext.CurrentPlayer.PlayerInputHandler
-                .HandleShouldContinueGameInputAsync(_fsm.GameId, _fsm.GameContext.CurrentPlayer.PlayerId);
+                .HandleShouldContinueGameInputAsync(
+                    _fsm.GameContext.GetTurnInfo(),
+                    _fsm.GameId,
+                    _fsm.GameContext.CurrentPlayer.PlayerId);
 
             if (desision == null)
             {

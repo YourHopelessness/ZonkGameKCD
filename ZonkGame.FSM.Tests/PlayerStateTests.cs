@@ -11,8 +11,8 @@ namespace ZonkGame.FSM.Tests;
 
 public class StubInputHandler : IInputAsyncHandler
 {
-    public Task<IEnumerable<int>?> HandleSelectDiceInputAsync(IEnumerable<int> roll, Guid gameId, Guid playerId) => Task.FromResult<IEnumerable<int>?>(null);
-    public Task<bool?> HandleShouldContinueGameInputAsync(Guid gameid, Guid playerId) => Task.FromResult<bool?>(null);
+    public Task<IEnumerable<int>?> HandleSelectDiceInputAsync(IEnumerable<int> roll, TurnInfo turn, Guid gameId, Guid playerId) => Task.FromResult<IEnumerable<int>?>(null);
+    public Task<bool?> HandleShouldContinueGameInputAsync(TurnInfo turn, Guid gameid, Guid playerId) => Task.FromResult<bool?>(null);
 }
 
 public class PlayerStateTests

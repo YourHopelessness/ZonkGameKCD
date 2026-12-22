@@ -3,9 +3,9 @@
 import grpc
 import warnings
 
-import grpc_services.zonkgameservice_pb2 as zonkgameservice__pb2
+from grpc_services import zonkgameservice_pb2 as grpc__services_dot_zonkgameservice__pb2
 
-GRPC_GENERATED_VERSION = '1.71.0'
+GRPC_GENERATED_VERSION = '1.86.1'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -18,14 +18,14 @@ except ImportError:
 if _version_not_supported:
     raise RuntimeError(
         f'The grpc package installed is at version {GRPC_VERSION},'
-        + f' but the generated code in zonkgameservice_pb2_grpc.py depends on'
+        + ' but the generated code in grpc_services/zonkgameservice_pb2_grpc.py depends on'
         + f' grpcio>={GRPC_GENERATED_VERSION}.'
         + f' Please upgrade your grpc module to grpcio>={GRPC_GENERATED_VERSION}'
         + f' or downgrade your generated code using grpcio-tools<={GRPC_VERSION}.'
     )
 
 
-class ZonkServiceStub(object):
+class ZonkServiceStub:
     """Missing associated documentation comment in .proto file."""
 
     def __init__(self, channel):
@@ -36,28 +36,28 @@ class ZonkServiceStub(object):
         """
         self.GetSelectedDices = channel.unary_unary(
                 '/zonk.ZonkService/GetSelectedDices',
-                request_serializer=zonkgameservice__pb2.SelectedDicesRequest.SerializeToString,
-                response_deserializer=zonkgameservice__pb2.SelectedDicesResponse.FromString,
+                request_serializer=grpc__services_dot_zonkgameservice__pb2.SelectedDicesRequest.SerializeToString,
+                response_deserializer=grpc__services_dot_zonkgameservice__pb2.SelectedDicesResponse.FromString,
                 _registered_method=True)
         self.GetContinuationDecision = channel.unary_unary(
                 '/zonk.ZonkService/GetContinuationDecision',
-                request_serializer=zonkgameservice__pb2.ContinuationDecisionRequest.SerializeToString,
-                response_deserializer=zonkgameservice__pb2.ContinuationDecisionResponse.FromString,
+                request_serializer=grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionRequest.SerializeToString,
+                response_deserializer=grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionResponse.FromString,
                 _registered_method=True)
 
 
-class ZonkServiceServicer(object):
+class ZonkServiceServicer:
     """Missing associated documentation comment in .proto file."""
 
     def GetSelectedDices(self, request, context):
-        """Method for delect dice
+        """Choose dice from the roll
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
     def GetContinuationDecision(self, request, context):
-        """Method for ask about continue game
+        """Decide whether to roll again or to take the points
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -68,13 +68,13 @@ def add_ZonkServiceServicer_to_server(servicer, server):
     rpc_method_handlers = {
             'GetSelectedDices': grpc.unary_unary_rpc_method_handler(
                     servicer.GetSelectedDices,
-                    request_deserializer=zonkgameservice__pb2.SelectedDicesRequest.FromString,
-                    response_serializer=zonkgameservice__pb2.SelectedDicesResponse.SerializeToString,
+                    request_deserializer=grpc__services_dot_zonkgameservice__pb2.SelectedDicesRequest.FromString,
+                    response_serializer=grpc__services_dot_zonkgameservice__pb2.SelectedDicesResponse.SerializeToString,
             ),
             'GetContinuationDecision': grpc.unary_unary_rpc_method_handler(
                     servicer.GetContinuationDecision,
-                    request_deserializer=zonkgameservice__pb2.ContinuationDecisionRequest.FromString,
-                    response_serializer=zonkgameservice__pb2.ContinuationDecisionResponse.SerializeToString,
+                    request_deserializer=grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionRequest.FromString,
+                    response_serializer=grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -84,7 +84,7 @@ def add_ZonkServiceServicer_to_server(servicer, server):
 
 
  # This class is part of an EXPERIMENTAL API.
-class ZonkService(object):
+class ZonkService:
     """Missing associated documentation comment in .proto file."""
 
     @staticmethod
@@ -102,8 +102,8 @@ class ZonkService(object):
             request,
             target,
             '/zonk.ZonkService/GetSelectedDices',
-            zonkgameservice__pb2.SelectedDicesRequest.SerializeToString,
-            zonkgameservice__pb2.SelectedDicesResponse.FromString,
+            grpc__services_dot_zonkgameservice__pb2.SelectedDicesRequest.SerializeToString,
+            grpc__services_dot_zonkgameservice__pb2.SelectedDicesResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -129,8 +129,8 @@ class ZonkService(object):
             request,
             target,
             '/zonk.ZonkService/GetContinuationDecision',
-            zonkgameservice__pb2.ContinuationDecisionRequest.SerializeToString,
-            zonkgameservice__pb2.ContinuationDecisionResponse.FromString,
+            grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionRequest.SerializeToString,
+            grpc__services_dot_zonkgameservice__pb2.ContinuationDecisionResponse.FromString,
             options,
             channel_credentials,
             insecure,

@@ -40,15 +40,19 @@ class MoveValues(NamedTuple):
         return Moves(index % columns, index < columns)
 
 
-def move_values(network: ValueNetwork, games: BatchGames, options: RollOptions) -> MoveValues:
+def move_values(
+    network: ValueNetwork,
+    my_left: np.ndarray,
+    opponent_left: np.ndarray,
+    options: RollOptions,
+) -> MoveValues:
     """Values every move by the position it leads to."""
     bank = np.where(options.wins, 1.0, -1.0)
     risk = np.full(options.valid.shape, -1.0)
 
     rows, columns = np.nonzero(options.valid & ~options.wins)
     if len(rows):
-        my_left = games.my_left[rows]
-        opponent_left = games.opponent_left[rows]
+        my_left, opponent_left = my_left[rows], opponent_left[rows]
         turn_score = options.turn_score[rows, columns]
         # The points are taken: the opponent rolls next, and their loss is our win
         bank[rows, columns] = 1 - turn_start_value(network, opponent_left, my_left - turn_score)
@@ -65,9 +69,40 @@ def turn_start_value(network: ValueNetwork, my_left: np.ndarray, opponent_left: 
         my_left, opponent_left, np.zeros(count, np.int64), np.full(count, DICE_COUNT))
 
 
-def network_player(network: ValueNetwork) -> Player:
-    """Always makes the move with the best chance to win."""
-    return lambda games, options: move_values(network, games, options).best_moves()
+def network_player(
+    network: ValueNetwork,
+    temperature: float = 0.0,
+    rng: np.random.Generator | None = None,
+) -> Player:
+    """Makes the move with the best chance to win. With a temperature it sometimes makes mistakes."""
+    rng = rng or np.random.default_rng()
+
+    def play(games: BatchGames, options: RollOptions) -> Moves:
+        values = move_values(network, games.my_left, games.opponent_left, options)
+        choice = choose_dice(values, temperature, rng)
+        rows = np.arange(games.size)
+        return Moves(choice, choose_bank(values.bank[rows, choice], values.risk[rows, choice], temperature, rng))
+
+    return play
+
+
+def choose_dice(values: MoveValues, temperature: float, rng: np.random.Generator) -> np.ndarray:
+    """Selection for each row. A selection that wins the game is never missed."""
+    best = np.maximum(values.bank, values.risk)
+    noisy = _add_noise(best, temperature, rng)
+    noisy[best < 0] = -np.inf
+    noisy[values.bank == 1] = np.inf
+    return noisy.argmax(axis=1)
+
+
+def choose_bank(bank: np.ndarray, risk: np.ndarray, temperature: float, rng: np.random.Generator) -> np.ndarray:
+    """Whether to take the points. The points that win the game are always taken."""
+    return (bank == 1) | (_add_noise(bank, temperature, rng) >= _add_noise(risk, temperature, rng))
+
+
+def _add_noise(values: np.ndarray, temperature: float, rng: np.random.Generator) -> np.ndarray:
+    """The best of the noisy values is a softmax choice: the smaller the loss, the likelier the mistake."""
+    return values + temperature * rng.gumbel(size=values.shape) if temperature else values.copy()
 
 
 def random_player(rng: np.random.Generator) -> Player:

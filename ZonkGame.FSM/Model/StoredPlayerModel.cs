@@ -12,6 +12,9 @@ namespace ZonkGameCore.Model
         /// <summary>Whether a player is a bot</summary>
         public PlayerTypeEnum PlayerType { get; set; } = PlayerTypeEnum.RealPlayer;
 
+        /// <summary>How well the player plays, only for AI</summary>
+        public DifficultyEnum Difficulty { get; set; } = DifficultyEnum.Hard;
+
         /// <summary>The player input handler</summary>
         [JsonIgnore]
         public IInputAsyncHandler PlayerInputHandler { get; set; } = null!;

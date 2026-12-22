@@ -3,30 +3,48 @@ syntax = "proto3";
 package zonk;
 
 service ZonkService {
-  // Method for delect dice
+  // Choose dice from the roll
   rpc GetSelectedDices(SelectedDicesRequest) returns (SelectedDicesResponse);
 
-  // Method for ask about continue game
+  // Decide whether to roll again or to take the points
   rpc GetContinuationDecision(ContinuationDecisionRequest) returns (ContinuationDecisionResponse);
 }
 
-// Request params for GetSelectedDices 
+enum Difficulty {
+  DIFFICULTY_UNSPECIFIED = 0;
+  DIFFICULTY_EASY = 1;
+  DIFFICULTY_MEDIUM = 2;
+  DIFFICULTY_HARD = 3;
+}
+
+// Everything the agent has to know about the game. The service itself stores nothing
+message TurnState {
+  // Total scores, without the points of the current turn
+  int32 player_score = 1;
+  int32 opponent_score = 2;
+  // Points collected in this turn and not taken yet
+  int32 turn_score = 3;
+  // Dice before the selection in GetSelectedDices, dice for the next roll in GetContinuationDecision
+  int32 remaining_dice = 4;
+  int32 target_score = 5;
+  Difficulty difficulty = 6;
+}
+
 message SelectedDicesRequest {
   string game_id = 1;
   repeated int32 dices = 2;
+  TurnState turn = 3;
 }
 
-// Response with selected dices
 message SelectedDicesResponse {
   repeated int32 dices = 1;
 }
 
-// Request params for GetContinuationDecision (может быть пустым)
 message ContinuationDecisionRequest {
- string game_id = 1;
+  string game_id = 1;
+  TurnState turn = 2;
 }
 
-// Response with continue game
 message ContinuationDecisionResponse {
   bool continue_game = 1;
 }

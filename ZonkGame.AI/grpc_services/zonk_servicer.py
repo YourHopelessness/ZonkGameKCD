@@ -1,80 +1,58 @@
-from concurrent import futures
-from api.ZonkApiEnviroment import ZonkEnvironment
-from api.AgentState import AgentState
-from agents.dqnagent import DQNAgent
-from grpc_services import zonkgameservice_pb2
-from grpc_services import zonkgameservice_pb2_grpc
-import grpc
-import numpy as np
+# =============================================
+# grpc_services/zonk_servicer.py - gRPC server for the decisions of the model
+# =============================================
+from __future__ import annotations
 
-class ZonkServiceServicer(zonkgameservice_pb2_grpc.ZonkServiceServicer):
-    def __init__(self, agent: DQNAgent, env: ZonkEnvironment):
-        self.agent = agent
-        self.env = env
-        self.predictions = {} 
+from concurrent import futures
+
+import grpc
+
+from grpc_services import zonkgameservice_pb2 as pb2
+from grpc_services import zonkgameservice_pb2_grpc as pb2_grpc
+from grpc_services.agent import Agent, Difficulty, TurnState
+
+DIFFICULTIES = {
+    pb2.DIFFICULTY_UNSPECIFIED: Difficulty.HARD,
+    pb2.DIFFICULTY_EASY: Difficulty.EASY,
+    pb2.DIFFICULTY_MEDIUM: Difficulty.MEDIUM,
+    pb2.DIFFICULTY_HARD: Difficulty.HARD,
+}
+
+
+class ZonkServiceServicer(pb2_grpc.ZonkServiceServicer):
+    def __init__(self, agent: Agent) -> None:
+        self._agent = agent
 
     def GetSelectedDices(self, request, context):
-        game_id = request.game_id
-
-        # We get the state of the game
-        state = self.env.get_game_state(game_id)
-
-        if not state["availableCombinations"]:
-            return zonkgameservice_pb2.SelectedDicesResponse(dices=[])
-
-        # We get the vectors of signs
-        agent_state = AgentState(state)
-        input_vectors = agent_state.get_all_input_vectors()
-        input_array = np.array(input_vectors)
-
-        # Prediction
-        combo_qs, _ = self.agent.model.predict(input_array, verbose=0)
-        best_idx = np.argmax(combo_qs[:, 0])
-        best_combination = state["availableCombinations"][best_idx]
-
-        # We save the index and combinations for the second request
-        self.predictions[game_id] = (best_idx, state["availableCombinations"])
-
-        return zonkgameservice_pb2.SelectedDicesResponse(dices=best_combination)
+        try:
+            turn, difficulty = _read_turn(request.turn)
+            dice = self._agent.select_dice(turn, request.dices, difficulty)
+        except ValueError as error:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(error))
+        return pb2.SelectedDicesResponse(dices=dice)
 
     def GetContinuationDecision(self, request, context):
-        game_id = request.game_id
-
-        # We check if there was a prediction
-        if game_id not in self.predictions:
-            return zonkgameservice_pb2.ContinuationDecisionResponse(continue_game=False)
-
-        best_idx, _ = self.predictions[game_id]
-
-        # We get the state of the game
-        state = self.env.get_game_state(game_id)
-        agent_state = AgentState(state)
-        input_vectors = agent_state.get_all_input_vectors()
-        input_array = np.array(input_vectors)
-
-        # We repeatedly predict, since Continue_Probs depends on the Input_Vectors
-        _, continue_probs = self.agent.model.predict(input_array, verbose=0)
-
-        # We get the probability of continuation
-        continue_game = continue_probs[best_idx][0] > 0.5
-
-        # We delete the saved data
-        del self.predictions[game_id]
-
-        return zonkgameservice_pb2.ContinuationDecisionResponse(continue_game=continue_game)
+        try:
+            turn, difficulty = _read_turn(request.turn)
+            continue_game = self._agent.should_continue(turn, difficulty)
+        except ValueError as error:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(error))
+        return pb2.ContinuationDecisionResponse(continue_game=continue_game)
 
 
-def create_grpc_service(model_path):
-    BASE_URL = "http://localhost:5218/api"
-    env = ZonkEnvironment(BASE_URL)
-    agent = DQNAgent(saved_model=model_path)
-    print("Agent is ready") 
+def _read_turn(turn: pb2.TurnState) -> tuple[TurnState, Difficulty]:
+    if turn.difficulty not in DIFFICULTIES:
+        raise ValueError(f"Unknown difficulty {turn.difficulty}")
+    state = TurnState(
+        turn.player_score, turn.opponent_score, turn.turn_score, turn.remaining_dice, turn.target_score)
+    return state, DIFFICULTIES[turn.difficulty]
 
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
-    zonkgameservice_pb2_grpc.add_ZonkServiceServicer_to_server(
-        ZonkServiceServicer(agent, env), server
-    )
-    server.add_insecure_port('[::]:50051')
+
+def start_server(agent: Agent, address: str) -> tuple[grpc.Server, int]:
+    """Starts the server and returns it with the port it listens to."""
+    # One worker: a decision takes less than a millisecond, and the random generator is not thread-safe
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+    pb2_grpc.add_ZonkServiceServicer_to_server(ZonkServiceServicer(agent), server)
+    port = server.add_insecure_port(address)
     server.start()
-    print("GRPC server launched on port 50051")
-    server.wait_for_termination()
+    return server, port

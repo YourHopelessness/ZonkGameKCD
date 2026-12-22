@@ -38,7 +38,7 @@ def test_move_values_look_from_the_right_side():
     games = BatchGames(500, 1000, 1.0, np.random.default_rng(1))
     network = ValueNetwork(1000, rng=np.random.default_rng(2))
     options = games.roll()
-    values = move_values(network, games, options)
+    values = move_values(network, games.my_left, games.opponent_left, options)
 
     assert (values.bank[options.wins] == 1).all()
     assert (values.bank[~options.valid] == -1).all() and (values.risk[~options.valid] == -1).all()

@@ -16,6 +16,7 @@ namespace ZonkGameCore.FSM.States
                 .PlayerInputHandler
                 .HandleSelectDiceInputAsync(
                 _fsm.GameContext.CurrentRoll, 
+                _fsm.GameContext.GetTurnInfo(),
                 _fsm.GameId, 
                 _fsm.GameContext.CurrentPlayer.PlayerId);
 

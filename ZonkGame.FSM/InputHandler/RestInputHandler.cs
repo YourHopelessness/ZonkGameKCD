@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using ZonkGameCore.InputParams;
+using ZonkGameCore.Model;
 
 namespace ZonkGameCore.InputHandler
 {
@@ -10,6 +11,7 @@ namespace ZonkGameCore.InputHandler
 
         public async Task<IEnumerable<int>?> HandleSelectDiceInputAsync(
             IEnumerable<int> roll,
+            TurnInfo turn,
             Guid gameid,
             Guid playerId)
         {
@@ -23,7 +25,7 @@ namespace ZonkGameCore.InputHandler
             return null;
         }
 
-        public async Task<bool?> HandleShouldContinueGameInputAsync(Guid gameid, Guid playerId)
+        public async Task<bool?> HandleShouldContinueGameInputAsync(TurnInfo turn, Guid gameid, Guid playerId)
         {
             if (_continueDecisions.TryGetValue((gameid, playerId), out var decision))
             {

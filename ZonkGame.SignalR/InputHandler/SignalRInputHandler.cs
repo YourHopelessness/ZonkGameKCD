@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.SignalR;
 using ZonkGameApi.Hubs;
 using ZonkGameCore.InputParams;
+using ZonkGameCore.Model;
 
 namespace ZonkGameSignalR.InputHandler
 {
@@ -14,7 +15,7 @@ namespace ZonkGameSignalR.InputHandler
             _context = context;
         }
 
-        public async Task<IEnumerable<int>?> HandleSelectDiceInputAsync(IEnumerable<int> roll, Guid gameid, Guid playerId)
+        public async Task<IEnumerable<int>?> HandleSelectDiceInputAsync(IEnumerable<int> roll, TurnInfo turn, Guid gameid, Guid playerId)
         {
             if (_context.Clients == null)
             {
@@ -29,7 +30,7 @@ namespace ZonkGameSignalR.InputHandler
             return await tcs.Task;
         }
 
-        public async Task<bool?> HandleShouldContinueGameInputAsync(Guid gameid, Guid playerId)
+        public async Task<bool?> HandleShouldContinueGameInputAsync(TurnInfo turn, Guid gameid, Guid playerId)
         {
             if (_context.Clients == null)
             {

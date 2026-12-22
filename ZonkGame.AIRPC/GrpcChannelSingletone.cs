@@ -21,9 +21,8 @@ namespace ZonkGameAI.RPC
     /// <param name="configuration">API configuration</param>
     public class GrpcChannelSingletone(IOptions<GameZonkConfiguration> configuration) : IDisposable, IGrpcChannelSingletone
     {
-        private readonly GrpcChannel? _channel;
-        private readonly string _address = configuration.Value?.AIChannelAdress
-            ?? throw new ArgumentNullException("GRPC server address is not set");
+        private readonly GrpcChannel _channel = GrpcChannel.ForAddress(configuration.Value.AIChannelAdress
+            ?? throw new ArgumentNullException("GRPC server address is not set"));
 
         /// <summary>
         /// Provides a gRPC channel instance.
@@ -31,10 +30,10 @@ namespace ZonkGameAI.RPC
         /// <returns>Initialized gRPC channel</returns>
         public GrpcChannel GetChannel()
         {
-            return _channel ?? GrpcChannel.ForAddress(_address);
+            return _channel;
         }
 
         /// <inheritdoc />
-        public void Dispose() => _channel?.Dispose();
+        public void Dispose() => _channel.Dispose();
     }
 }

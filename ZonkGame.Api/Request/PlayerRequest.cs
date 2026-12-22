@@ -15,5 +15,9 @@ namespace ZonkGameApi.Request
         /// <summary>The name of the player</summary>
         [Required, MinLength(3), MaxLength(255)]
         public required string Name { get; set; }
+
+        /// <summary>How well the player plays, only for AI</summary>
+        [EnumDataType(typeof(DifficultyEnum))]
+        public DifficultyEnum Difficulty { get; set; } = DifficultyEnum.Hard;
     }
 }
