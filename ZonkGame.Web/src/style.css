@@ -373,6 +373,17 @@ kbd {
   outline-offset: 2px;
 }
 
+.paper p {
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+
+.paper .hint {
+  margin-top: 8px;
+  font-size: 22px;
+  line-height: 24px;
+}
+
 .paper .error {
   min-height: 24px;
   margin: 0 0 6px;

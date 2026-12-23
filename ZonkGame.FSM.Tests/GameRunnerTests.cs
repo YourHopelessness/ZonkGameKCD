@@ -90,13 +90,63 @@ public class GameRunnerTests
         });
     }
 
-    private async Task<ZonkStateMachine> CreateGame(IInputAsyncHandler bot)
+    /// <summary>In a game of two people the turn passes between them, the game stops for each one</summary>
+    [Fact]
+    public async Task AsksBothPeople()
+    {
+        HumanInputHandler otherInput = new();
+        // Nobody can reach this score before the turn passes
+        var game = await CreateGame(otherInput, PlayerTypeEnum.RealPlayer, targetScore: 1_000_000);
+        HashSet<string> asked = [];
+
+        for (int actions = 0; asked.Count < 2 && actions < 10000; actions++)
+        {
+            await GameRunner.RunAsync(game, game.Handle, []);
+
+            var name = game.GameContext.CurrentPlayer.PlayerName;
+            asked.Add(name);
+            var input = name == "person" ? _input : otherInput;
+            if (game.CurrentStateType == typeof(SelectDiceState))
+                input.SetSelectedDice(game.GameContext.CurrentRoll.GetValidCombinations()[0]);
+            else
+                input.SetShouldContinue(false);
+        }
+
+        Assert.Equal(2, asked.Count);
+    }
+
+    /// <summary>The one who gives up loses, even in the turn of the opponent</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SurrenderGivesTheGameToTheOpponent(bool inOwnTurn)
+    {
+        var game = await CreateGame(new HumanInputHandler(), PlayerTypeEnum.RealPlayer);
+        await GameRunner.RunAsync(game, game.Handle, []);
+        var current = game.GameContext.CurrentPlayer;
+        var opponent = game.GameContext.GetOpponentPlayer();
+        var (loser, winner) = inOwnTurn ? (current, opponent) : (opponent, current);
+
+        var events = await GameRunner.SurrenderAsync(game, loser.PlayerId);
+
+        Assert.True(game.IsGameOver);
+        Assert.True(winner.IsWinner);
+        Assert.False(loser.IsWinner);
+        Assert.Collection(events,
+            e => Assert.Equal((GameEventType.Surrendered, loser.PlayerId), (e.Type, e.PlayerId)),
+            e => Assert.Equal((GameEventType.GameOver, winner.PlayerId), (e.Type, e.PlayerId)));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => GameRunner.SurrenderAsync(game, winner.PlayerId));
+    }
+
+    private async Task<ZonkStateMachine> CreateGame(
+        IInputAsyncHandler opponent, PlayerTypeEnum opponentType = PlayerTypeEnum.AIAgent, int targetScore = TargetScore)
     {
         var game = new ZonkStateMachine(new SilentObserver());
-        await game.InitStartGame(TargetScore,
+        await game.InitStartGame(targetScore,
         [
             new InputPlayerModel("person", _input, PlayerTypeEnum.RealPlayer, null),
-            new InputPlayerModel("bot", bot, PlayerTypeEnum.AIAgent, null)
+            new InputPlayerModel("bot", opponent, opponentType, null)
         ]);
 
         return game;

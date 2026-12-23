@@ -16,14 +16,17 @@ namespace ZonkGameApi.Hubs
     }
 
     /// <summary>
-    /// The game of a person against the AI in real time.
+    /// The game of a person in real time.
     /// A browser passes the token in the access_token query parameter
     /// </summary>
     [Authorize]
     public class ZonkGameHub(IPlayService playService) : Hub<IZonkGameClient>
     {
-        /// <summary>Everyone who watches the game receives its updates</summary>
-        public static string GetGroupName(Guid gameId) => $"game:{gameId}";
+        /// <summary>
+        /// All connections of one player in the game. Each player has an own group,
+        /// because the state is written from the side of the player
+        /// </summary>
+        public static string GetGroupName(Guid gameId, Guid playerId) => $"game:{gameId}:{playerId}";
 
         /// <summary>
         /// Join the game, also after a reconnect. Returns the current state only to the caller
@@ -31,8 +34,8 @@ namespace ZonkGameApi.Hubs
         public async Task<PlayStateResponse> JoinGame(Guid gameId)
         {
             // Checks that the game belongs to the user, so it goes before the group
-            await Run(userId => playService.GetStateAsync(gameId, userId));
-            await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(gameId));
+            var state = await Run(userId => playService.GetStateAsync(gameId, userId));
+            await Groups.AddToGroupAsync(Context.ConnectionId, GetGroupName(gameId, state.You.PlayerId));
 
             return await Run(userId => playService.ResumeAsync(gameId, userId));
         }

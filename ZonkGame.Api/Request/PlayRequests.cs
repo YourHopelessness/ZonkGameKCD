@@ -22,6 +22,33 @@ namespace ZonkGameApi.Request
     }
 
     /// <summary>
+    /// Invite another person to a new game
+    /// </summary>
+    public class CreateInviteRequest
+    {
+        /// <summary>The score to win</summary>
+        [Range(500, 10000)]
+        public int TargetScore { get; set; } = 3000;
+
+        /// <summary>The name to show if the token does not have it</summary>
+        [MaxLength(255)]
+        public string? PlayerName { get; set; }
+    }
+
+    /// <summary>
+    /// Accept the invitation to a game
+    /// </summary>
+    public class AcceptInviteRequest
+    {
+        /// <summary>Identifier of the invitation</summary>
+        public Guid InviteId { get; set; }
+
+        /// <summary>The name to show if the token does not have it</summary>
+        [MaxLength(255)]
+        public string? PlayerName { get; set; }
+    }
+
+    /// <summary>
     /// Set dice aside
     /// </summary>
     public class PlaySelectDiceRequest

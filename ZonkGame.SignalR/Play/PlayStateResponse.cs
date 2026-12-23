@@ -62,7 +62,21 @@ namespace ZonkGameSignalR.Play
         /// <summary>The AI service did not answer in the middle of its move, resume the game later</summary>
         public required bool IsOpponentUnavailable { get; init; }
 
-        /// <summary>What happened since the previous answer, in order</summary>
+        /// <summary>The opponent is a person, so waiting for the opponent is a normal part of the game</summary>
+        public required bool IsOpponentPerson { get; init; }
+
+        /// <summary>The opponent has the game open now. Always true for the AI</summary>
+        public required bool IsOpponentOnline { get; init; }
+
+        /// <summary>
+        /// What happened, in order: since the previous action,
+        /// or after the event with the requested number in the answer of GetState
+        /// </summary>
         public required List<GameEvent> Events { get; init; }
+
+        /// <summary>
+        /// How many events the whole game has. Pass it to GetState to get only the new ones
+        /// </summary>
+        public required int EventCount { get; init; }
     }
 }

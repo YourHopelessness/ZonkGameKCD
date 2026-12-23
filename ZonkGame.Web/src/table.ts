@@ -27,6 +27,10 @@ export interface Table {
   gameId: string
   youId: string
   target: number
+  isOpponentPerson: boolean
+  /** How many events of the game are already on the table */
+  eventCount: number
+  hasOpponentSurrendered: boolean
   you: Side
   opponent: Side
   /** Only what the opponent does, the throw for the first move and failures: your own turn has no text */
@@ -54,6 +58,9 @@ export function createTable(state: PlayState): Table {
     gameId: state.gameId,
     youId: state.you.playerId,
     target: state.targetScore,
+    isOpponentPerson: state.isOpponentPerson,
+    eventCount: 0,
+    hasOpponentSurrendered: false,
     you: { total: 0, turn: 0, isLost: false, dice: createDice() },
     opponent: { total: 0, turn: 0, isLost: false, dice: createDice() },
     message: '',
@@ -119,6 +126,7 @@ export function applyEvent(table: Table, event: GameEvent): Table {
   let { message } = table
   const otherKey = isYou ? 'opponent' : 'you'
   let other = table[otherKey]
+  let { hasOpponentSurrendered } = table
 
   switch (event.type) {
     case 'OpeningRolled': {
@@ -152,8 +160,11 @@ export function applyEvent(table: Table, event: GameEvent): Table {
     case 'TurnStopped':
       message = isYou ? '' : `Соперник закончил ход: +${event.turnScore}`
       break
+    case 'Surrendered':
+      hasOpponentSurrendered = !isYou
+      break
     case 'GameOver':
-      message = isYou ? '' : 'Соперник победил'
+      message = getEndMessage(isYou, hasOpponentSurrendered)
       break
   }
 
@@ -165,7 +176,12 @@ export function applyEvent(table: Table, event: GameEvent): Table {
     isLost,
     dice,
   }
-  return { ...table, message, firstMove, [otherKey]: other, [key]: side }
+  return { ...table, message, firstMove, hasOpponentSurrendered, [otherKey]: other, [key]: side }
+}
+
+function getEndMessage(isYourWin: boolean, hasOpponentSurrendered: boolean): string {
+  if (!isYourWin) return 'Соперник победил'
+  return hasOpponentSurrendered ? 'Соперник сдался, победа ваша' : ''
 }
 
 function getFirstMoveMessage({ you, opponent }: { you?: number; opponent?: number }): string {
@@ -184,13 +200,16 @@ export function getFrames(table: Table, event: GameEvent): Frame[] {
   const next = applyEvent(table, event)
   const frames = [{ table: next, pause: getPause(next, event) }]
   if (event.type === 'DiceSelected' && event.playerId !== table.youId)
-    frames.unshift({ table: selectForOpponent(table, event.dice), pause: 1200 })
+    frames.unshift({ table: selectForOpponent(table, event.dice), pause: table.isOpponentPerson ? 600 : 1200 })
   return frames
 }
 
-/** How long to look at the table after the event, ms */
+/**
+ * How long to look at the table after the event, ms.
+ * The AI moves at once and needs longer pauses, a person has already spent time on the move
+ */
 function getPause(table: Table, event: GameEvent): number {
-  const isYou = event.playerId === table.youId
+  const isYou = event.playerId === table.youId || table.isOpponentPerson
   switch (event.type) {
     case 'OpeningRolled':
       return 1600
@@ -216,6 +235,7 @@ function getPause(table: Table, event: GameEvent): number {
 export function restoreTable(state: PlayState, saved: Table | null): Table {
   const table = saved?.gameId === state.gameId ? saved : createTable(state)
   let { dice } = table.you
+  let { opponent } = table
 
   if (state.expectedAction === 'SelectDice') {
     const loose = dice.filter(isLoose).map((die) => die.value)
@@ -224,9 +244,14 @@ export function restoreTable(state: PlayState, saved: Table | null): Table {
     const loose = dice.filter(isLoose).length
     // After six dice set aside all of them are thrown again
     if ((loose || DICE_COUNT) !== state.you.remainingDice) dice = hideAll(dice)
+  } else if (state.isOpponentPerson && !state.isGameOver && state.currentRoll.length === state.opponent.remainingDice) {
+    // The opponent is choosing from the roll
+    const loose = opponent.dice.filter(isLoose).map((die) => die.value)
+    if (!isSameDice(loose, state.currentRoll))
+      opponent = { ...opponent, dice: throwDice(hideAll(opponent.dice), state.currentRoll) }
   }
 
-  return settle({ ...table, you: { ...table.you, dice } }, state)
+  return settle({ ...table, opponent, you: { ...table.you, dice } }, state)
 }
 
 const hideAll = (dice: Die[]) => dice.map((die) => ({ ...die, held: null, selected: false, hidden: true }))
@@ -235,6 +260,8 @@ const hideAll = (dice: Die[]) => dice.map((die) => ({ ...die, held: null, select
 export function settle(table: Table, state: PlayState): Table {
   return {
     ...table,
+    isOpponentPerson: state.isOpponentPerson,
+    eventCount: state.eventCount,
     firstMove: null,
     you: { ...table.you, total: state.you.totalScore, turn: state.you.turnScore, isLost: false },
     opponent: {
@@ -243,16 +270,19 @@ export function settle(table: Table, state: PlayState): Table {
       turn: state.opponent.turnScore,
       isLost: false,
     },
-    message: getMessage(state),
+    message: getMessage(state, table.hasOpponentSurrendered),
   }
 }
 
-function getMessage(state: PlayState): string {
+/** What to say when nothing is moving on the table */
+export function getMessage(state: PlayState, hasOpponentSurrendered: boolean): string {
   if (state.isGameOver) {
     if (!state.winnerId) return 'Партия остановлена'
-    return state.winnerId === state.you.playerId ? '' : 'Соперник победил'
+    return getEndMessage(state.winnerId === state.you.playerId, hasOpponentSurrendered)
   }
-  return state.expectedAction === 'None' ? 'Соперник не отвечает' : ''
+  if (state.expectedAction !== 'None') return ''
+  if (!state.isOpponentPerson) return 'Соперник не отвечает'
+  return state.isOpponentOnline ? 'Ходит соперник' : 'Соперник отошёл, ждём его хода'
 }
 
 export function isSameDice(a: number[], b: number[]): boolean {

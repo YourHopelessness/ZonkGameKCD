@@ -29,6 +29,8 @@ namespace ZonkGameCore.Model
         TurnStopped,
         /// <summary>The turn is over, the total score is updated</summary>
         TurnEnded,
+        /// <summary>The player gave up, the opponent wins</summary>
+        Surrendered,
         /// <summary>The player won the game</summary>
         GameOver
     }

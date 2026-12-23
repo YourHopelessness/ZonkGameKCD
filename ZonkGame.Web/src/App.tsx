@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState, type CSSProperties } from 'react'
-import { LoginDialog, NewGameDialog } from './Dialogs'
+import { InviteDialog, LoginDialog, NewGameDialog, WaitingDialog } from './Dialogs'
 import { getSelectedScore, isLoose, type Die, type Side } from './table'
 import { useGame } from './useGame'
 
@@ -91,7 +91,7 @@ export function App() {
   const [cursor, setCursor] = useState(0)
 
   const dice = table?.you.dice ?? []
-  const isDialogOpen = !game.isLoggedIn || game.isChoosing
+  const isDialogOpen = !game.isLoggedIn || game.isChoosing || game.invite !== null
   const canClose = table !== null
 
   const moveCursor = (step: number) => {
@@ -105,7 +105,7 @@ export function App() {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (isDialogOpen) {
-      if (event.code === 'Escape' && game.isChoosing && canClose) game.closeChoice()
+      if (event.code === 'Escape' && game.isChoosing && !game.invite && canClose) game.closeChoice()
       return
     }
 
@@ -246,9 +246,24 @@ export function App() {
       )}
 
       {!game.isLoggedIn && <LoginDialog onEnter={game.enter} />}
-      {game.isLoggedIn && game.isChoosing && (
+      {game.isLoggedIn && game.invite && game.inviteLink && (
+        game.invite.isYours ? (
+          <WaitingDialog target={game.invite.targetScore} link={game.inviteLink} onCancel={game.closeInvite} />
+        ) : (
+          <InviteDialog
+            invite={game.invite}
+            isLeaving={game.isAgainstPerson}
+            onAccept={game.acceptInvite}
+            onDecline={game.closeInvite}
+          />
+        )
+      )}
+      {game.isLoggedIn && game.isChoosing && !game.invite && (
         <NewGameDialog
+          notice={game.notice}
           onStart={game.start}
+          onInvite={game.sendInvite}
+          onSurrender={game.isAgainstPerson ? game.surrender : undefined}
           onClose={canClose ? game.closeChoice : undefined}
           onLogOut={game.logOut}
         />

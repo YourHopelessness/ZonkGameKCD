@@ -13,6 +13,9 @@ const state = (fields: Partial<PlayState> = {}): PlayState => ({
   isGameOver: false,
   winnerId: null,
   isOpponentUnavailable: false,
+  isOpponentPerson: false,
+  isOpponentOnline: true,
+  eventCount: 0,
   events: [],
   ...fields,
 })
@@ -151,4 +154,27 @@ test('has no text in your turn and shows the lost points', () => {
 
   const ended = applyEvent(failed, event('TurnEnded'))
   expect(ended.you).toMatchObject({ turn: 0, isLost: false })
+})
+
+test('waits for the move of another person', () => {
+  const waiting = { expectedAction: 'None', isOpponentPerson: true } as const
+
+  expect(restoreTable(state(waiting), null).message).toBe('Ходит соперник')
+  expect(restoreTable(state({ ...waiting, isOpponentOnline: false }), null).message).toMatch('отошёл')
+
+  const table = restoreTable(state({ ...waiting, currentRoll: [1, 1, 2, 3, 4, 6], eventCount: 7 }), null)
+  expect(table.opponent.dice.map((die) => die.value)).toEqual([1, 1, 2, 3, 4, 6])
+  expect(table.eventCount).toBe(7)
+})
+
+test('tells that the opponent gave up', () => {
+  const bot = { playerId: 'bot' }
+  const over = state({ expectedAction: 'None', isGameOver: true, winnerId: 'me' })
+
+  const won = play(event('Surrendered', [], bot), event('GameOver'))
+  expect(won.message).toMatch('Соперник сдался')
+  expect(restoreTable(over, won).message).toBe(won.message)
+
+  const lost = play(event('Surrendered'), event('GameOver', [], bot))
+  expect(lost.message).toBe('Соперник победил')
 })

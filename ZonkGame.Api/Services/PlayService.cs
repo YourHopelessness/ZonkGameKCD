@@ -35,10 +35,7 @@ namespace ZonkGameApi.Services
         public async Task<PlayStateResponse> NewGameAsync(
             Guid userId, string playerName, DifficultyEnum difficulty, int targetScore)
         {
-            var person = await repository.GetPlayerByUserIdAsync(userId)
-                ?? new Player { Id = Guid.NewGuid(), PlayerType = PlayerTypeEnum.RealPlayer, UserId = userId };
-            person.PlayerName = playerName;
-            await repository.CreateOrUpdatePlayerAsync(person);
+            var person = await SavePersonAsync(userId, playerName);
 
             var botName = $"AI {difficulty}";
             var bot = await repository.GetPlayerByNameAsync(botName, PlayerTypeEnum.AIAgent)
@@ -49,28 +46,34 @@ namespace ZonkGameApi.Services
                     PlayerType = PlayerTypeEnum.AIAgent
                 });
 
-            var game = new ZonkStateMachine(observer);
-            await game.InitStartGame(targetScore,
-            [
-                new InputPlayerModel(
-                    person.PlayerName, new HumanInputHandler(), PlayerTypeEnum.RealPlayer, person.Id),
-                new InputPlayerModel(
-                    bot.PlayerName, new GrpcAgentInputHandler(channel.GetChannel(), difficulty),
-                    PlayerTypeEnum.AIAgent, bot.Id, difficulty)
-            ]);
-            await store.SaveGameStateAsync(RedisGameStateStore.Map(game));
-
-            return await locks.RunAsync(game.GameId, () => RunAsync(
-                game, person.Id, GameRunner.GetOpeningEvents(game.GameContext)));
+            return await StartAsync(targetScore, CreateInput(person), new InputPlayerModel(
+                bot.PlayerName, new GrpcAgentInputHandler(channel.GetChannel(), difficulty),
+                PlayerTypeEnum.AIAgent, bot.Id, difficulty));
         }
 
         /// <inheritdoc />
-        public async Task<PlayStateResponse> GetStateAsync(Guid gameId, Guid userId)
+        public async Task<PlayStateResponse> NewGameWithPersonAsync(
+            Guid userId, string playerName, Guid opponentUserId, string opponentName, int targetScore)
         {
-            var (game, person) = await LoadAsync(gameId, userId);
+            var person = await SavePersonAsync(userId, playerName);
+            var opponent = await SavePersonAsync(opponentUserId, opponentName);
 
-            return CreateResponse(game, person.PlayerId, []);
+            return await StartAsync(targetScore, CreateInput(person), CreateInput(opponent));
         }
+
+        /// <inheritdoc />
+        public Task<PlayStateResponse> GetStateAsync(Guid gameId, Guid userId, int? after = null) =>
+            // The lock keeps the state and the events from the same moment
+            locks.RunAsync(gameId, async () =>
+            {
+                var (game, person) = await LoadAsync(gameId, userId);
+                var eventCount = await store.AppendEventsAsync(gameId, []);
+                List<GameEvent> events = after < eventCount
+                    ? await store.GetEventsAsync(gameId, after.Value)
+                    : [];
+
+                return await CreateResponseAsync(game, person.PlayerId, events, eventCount);
+            });
 
         /// <inheritdoc />
         public Task<PlayStateResponse> ResumeAsync(Guid gameId, Guid userId) =>
@@ -113,8 +116,52 @@ namespace ZonkGameApi.Services
                 return await RunAsync(game, person.PlayerId);
             });
 
+        /// <inheritdoc />
+        public Task<PlayStateResponse> SurrenderAsync(Guid gameId, Guid userId) =>
+            locks.RunAsync(gameId, async () =>
+            {
+                var (game, person) = await LoadAsync(gameId, userId);
+                if (game.IsGameOver)
+                    throw new RequestErrorException(HttpStatusCode.Conflict, "The game is already over");
+
+                var events = await GameRunner.SurrenderAsync(game, person.PlayerId);
+                await store.SaveGameStateAsync(RedisGameStateStore.Map(game));
+
+                return await PublishAsync(game, person.PlayerId, events);
+            });
+
+        private async Task<Player> SavePersonAsync(Guid userId, string name)
+        {
+            var person = await repository.GetPlayerByUserIdAsync(userId)
+                ?? new Player { Id = Guid.NewGuid(), PlayerType = PlayerTypeEnum.RealPlayer, UserId = userId };
+            person.PlayerName = name;
+
+            return await repository.CreateOrUpdatePlayerAsync(person);
+        }
+
+        private static InputPlayerModel CreateInput(Player person) =>
+            new(person.PlayerName, new HumanInputHandler(), PlayerTypeEnum.RealPlayer, person.Id);
+
+        /// <param name="targetScore">The score to win</param>
+        /// <param name="person">The person who gets the answer</param>
+        /// <param name="opponent">The AI or another person</param>
+        private async Task<PlayStateResponse> StartAsync(
+            int targetScore, InputPlayerModel person, InputPlayerModel opponent)
+        {
+            var game = new ZonkStateMachine(observer);
+            await game.InitStartGame(targetScore, [person, opponent]);
+            await store.SaveGameStateAsync(RedisGameStateStore.Map(game));
+
+            // Both are here at the start, though the opponent has not asked for the game yet
+            foreach (var player in game.GameContext.Players)
+                await store.SetOnlineAsync(game.GameId, player.PlayerId);
+
+            return await locks.RunAsync(game.GameId, () => RunAsync(
+                game, person.PlayerId, GameRunner.GetOpeningEvents(game.GameContext)));
+        }
+
         /// <summary>
-        /// Plays until the next decision of the person and tells everyone who watches the game
+        /// Plays until the next decision of a person and tells everyone who watches the game
         /// </summary>
         private async Task<PlayStateResponse> RunAsync(
             ZonkStateMachine game, Guid personId, List<GameEvent>? events = null)
@@ -132,11 +179,29 @@ namespace ZonkGameApi.Services
                 isOpponentUnavailable = true;
             }
 
-            var response = CreateResponse(game, personId, events, isOpponentUnavailable);
-            if (events.Count > 0 || isOpponentUnavailable)
-                await hub.Clients.Group(ZonkGameHub.GetGroupName(game.GameId)).GameUpdated(response);
+            return await PublishAsync(game, personId, events, isOpponentUnavailable);
+        }
 
-            return response;
+        /// <summary>
+        /// Saves the events and tells every person in the game about them, each from the own side
+        /// </summary>
+        /// <returns>The game as the given person sees it</returns>
+        private async Task<PlayStateResponse> PublishAsync(
+            ZonkStateMachine game, Guid personId, List<GameEvent> events, bool isOpponentUnavailable = false)
+        {
+            var eventCount = await store.AppendEventsAsync(game.GameId, events);
+            Task<PlayStateResponse> Create(Guid playerId) =>
+                CreateResponseAsync(game, playerId, events, eventCount, isOpponentUnavailable);
+
+            if (events.Count > 0 || isOpponentUnavailable)
+            {
+                var people = game.GameContext.Players.Where(p => p.PlayerType == PlayerTypeEnum.RealPlayer);
+                foreach (var player in people)
+                    await hub.Clients.Group(ZonkGameHub.GetGroupName(game.GameId, player.PlayerId))
+                        .GameUpdated(await Create(player.PlayerId));
+            }
+
+            return await Create(personId);
         }
 
         /// <summary>
@@ -148,9 +213,12 @@ namespace ZonkGameApi.Services
             var player = await repository.GetPlayerByUserIdAsync(userId);
             var person = game?.GameContext.Players.FirstOrDefault(p => p.PlayerId == player?.Id);
 
-            return game != null && person != null
-                ? (game, person)
-                : throw new EntityNotFoundException("Game", new() { { "GameId", gameId.ToString() } });
+            if (game == null || person == null)
+                throw new EntityNotFoundException("Game", new() { { "GameId", gameId.ToString() } });
+
+            await store.SetOnlineAsync(gameId, person.PlayerId);
+
+            return (game, person);
         }
 
         private static HumanInputHandler GetInput(PlayerState person) =>
@@ -179,10 +247,13 @@ namespace ZonkGameApi.Services
             };
         }
 
-        private static PlayStateResponse CreateResponse(
-            ZonkStateMachine game, Guid personId, List<GameEvent> events, bool isOpponentUnavailable = false)
+        private async Task<PlayStateResponse> CreateResponseAsync(
+            ZonkStateMachine game, Guid personId, List<GameEvent> events, int eventCount,
+            bool isOpponentUnavailable = false)
         {
             var context = game.GameContext;
+            var opponent = context.Players.First(p => p.PlayerId != personId);
+            var isOpponentPerson = opponent.PlayerType == PlayerTypeEnum.RealPlayer;
             var expected = GetExpectedAction(game, personId);
 
             return new PlayStateResponse
@@ -191,7 +262,7 @@ namespace ZonkGameApi.Services
                 TargetScore = context.TargetScore,
                 ExpectedAction = expected,
                 You = CreateSide(context.Players.First(p => p.PlayerId == personId)),
-                Opponent = CreateSide(context.Players.First(p => p.PlayerId != personId)),
+                Opponent = CreateSide(opponent),
                 CurrentRoll = [.. context.CurrentRoll],
                 AvailableCombinations = expected == ExpectedActionEnum.SelectDice
                     ? context.CurrentRoll.GetValidCombinations()
@@ -199,7 +270,11 @@ namespace ZonkGameApi.Services
                 IsGameOver = game.IsGameOver,
                 WinnerId = context.Players.FirstOrDefault(p => p.IsWinner)?.PlayerId,
                 IsOpponentUnavailable = isOpponentUnavailable,
-                Events = events
+                IsOpponentPerson = isOpponentPerson,
+                IsOpponentOnline = !isOpponentPerson
+                    || await store.IsOnlineAsync(game.GameId, opponent.PlayerId),
+                Events = events,
+                EventCount = eventCount
             };
         }
 

@@ -71,6 +71,7 @@ internal class Program
         // Register services
         builder.Services.AddScoped<IGameService, GameService>();
         builder.Services.AddScoped<IPlayService, PlayService>();
+        builder.Services.AddScoped<IInviteService, InviteService>();
         builder.Services.AddSingleton<GameLocks>();
         builder.Services.AddSingleton<IGameHostedService, GameHostedService>();
         builder.Services.AddHostedService(sp => (GameHostedService)sp.GetRequiredService<IGameHostedService>());
@@ -91,6 +92,7 @@ internal class Program
         // Register Redis
         builder.Services.AddSingleton<IRedisConnectionProvider, RedisConnectionProvider>();
         builder.Services.AddScoped<IGameStateStore, RedisGameStateStore>();
+        builder.Services.AddScoped<IInviteStore, RedisInviteStore>();
 
         // Add logging
         builder.Services.AddLogging();

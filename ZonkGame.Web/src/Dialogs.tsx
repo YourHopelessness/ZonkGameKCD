@@ -1,7 +1,9 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
-import { ApiError, logIn, signUp } from './api'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { ApiError, logIn, signUp, type Invite } from './api'
 
-const DIFFICULTIES = ['Новичок', 'Бывалый', 'Мастер']
+/** The last one is a person, the others are the difficulties of the AI */
+const OPPONENTS = ['Новичок', 'Бывалый', 'Мастер', 'Друг']
+const PERSON = 3
 const TARGETS = [2000, 3000, 4000, 6000]
 const SETTINGS_KEY = 'zonk.settings'
 
@@ -89,14 +91,21 @@ export function LoginDialog({ onEnter }: { onEnter: () => void }) {
   )
 }
 
+const LEAVING_WARNING = 'Идёт партия с другим игроком. Если начать новую, в этой победит он.'
+
 interface NewGameDialogProps {
+  /** Why the invitation did not work */
+  notice: string
   onStart: (difficulty: number, target: number) => Promise<void>
+  onInvite: (target: number) => Promise<void>
+  /** Given only while a game with another person goes on */
+  onSurrender?: () => Promise<void>
   /** Not given if there is no game to return to */
   onClose?: () => void
   onLogOut: () => void
 }
 
-export function NewGameDialog({ onStart, onClose, onLogOut }: NewGameDialogProps) {
+export function NewGameDialog({ notice, onStart, onInvite, onSurrender, onClose, onLogOut }: NewGameDialogProps) {
   const [saved] = useState(() => {
     const [difficulty, target] = (localStorage.getItem(SETTINGS_KEY) ?? '').split(',').map(Number)
     return TARGETS.includes(target) ? { difficulty, target } : { difficulty: 1, target: 3000 }
@@ -106,7 +115,7 @@ export function NewGameDialog({ onStart, onClose, onLogOut }: NewGameDialogProps
 
   const { error, isSending, submit } = useSubmit(() => {
     localStorage.setItem(SETTINGS_KEY, `${difficulty},${target}`)
-    return onStart(difficulty, target)
+    return difficulty === PERSON ? onInvite(target) : onStart(difficulty, target)
   })
 
   return (
@@ -114,7 +123,7 @@ export function NewGameDialog({ onStart, onClose, onLogOut }: NewGameDialogProps
       <form onSubmit={submit}>
         <fieldset>
           <legend>Соперник</legend>
-          {DIFFICULTIES.map((name, value) => (
+          {OPPONENTS.map((name, value) => (
             <label key={value} className="choice">
               <input
                 type="radio"
@@ -137,13 +146,18 @@ export function NewGameDialog({ onStart, onClose, onLogOut }: NewGameDialogProps
           ))}
         </fieldset>
         <p className="error" role="alert">
-          {error}
+          {error || notice || (onSurrender && LEAVING_WARNING)}
         </p>
         <button className="main" disabled={isSending}>
-          Начать
+          {difficulty === PERSON ? 'Пригласить' : 'Начать'}
         </button>
       </form>
       <div className="links">
+        {onSurrender && (
+          <button className="link" onClick={() => void onSurrender()}>
+            Сдаться
+          </button>
+        )}
         {onClose && (
           <button className="link" onClick={onClose}>
             Вернуться к игре
@@ -153,6 +167,83 @@ export function NewGameDialog({ onStart, onClose, onLogOut }: NewGameDialogProps
           Выйти
         </button>
       </div>
+    </Paper>
+  )
+}
+
+interface WaitingDialogProps {
+  target: number
+  link: string
+  onCancel: () => Promise<void>
+}
+
+/** For the one who invites, closes by itself when the invitation is accepted */
+export function WaitingDialog({ target, link, onCancel }: WaitingDialogProps) {
+  const [isCopied, setCopied] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const { error, isSending, submit } = useSubmit(onCancel)
+
+  const copy = async () => {
+    input.current?.select()
+    try {
+      await navigator.clipboard.writeText(link)
+    } catch {
+      // Without https the browser gives no clipboard, only this old way
+      if (!document.execCommand('copy')) return
+    }
+    setCopied(true)
+  }
+
+  return (
+    <Paper title="Ждём соперника">
+      <p>Отправьте ссылку тому, с кем хотите сыграть. Партия до {target} начнётся, как только соперник сядет за стол.</p>
+      <input ref={input} value={link} readOnly aria-label="Ссылка на партию" onFocus={(e) => e.target.select()} />
+      {location.hostname === 'localhost' && (
+        <p className="hint">С адресом localhost ссылка откроется только на этом компьютере.</p>
+      )}
+      <form onSubmit={submit}>
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <button type="button" className="main" onClick={() => void copy()} autoFocus>
+          {isCopied ? 'Скопировано' : 'Скопировать ссылку'}
+        </button>
+        <button className="link" disabled={isSending}>
+          Отменить приглашение
+        </button>
+      </form>
+    </Paper>
+  )
+}
+
+interface InviteDialogProps {
+  invite: Invite
+  /** Another game with a person goes on */
+  isLeaving: boolean
+  onAccept: (inviteId: string) => Promise<void>
+  onDecline: () => Promise<void>
+}
+
+/** For the one who opened the link of an invitation */
+export function InviteDialog({ invite, isLeaving, onAccept, onDecline }: InviteDialogProps) {
+  const { error, isSending, submit } = useSubmit(() => onAccept(invite.inviteId))
+
+  return (
+    <Paper title="Вас зовут играть">
+      <p>
+        <b>{invite.hostName}</b> предлагает партию до {invite.targetScore}.
+      </p>
+      <form onSubmit={submit}>
+        <p className="error" role="alert">
+          {error || (isLeaving && LEAVING_WARNING)}
+        </p>
+        <button className="main" disabled={isSending} autoFocus>
+          Сесть за стол
+        </button>
+      </form>
+      <button className="link" onClick={() => void onDecline()}>
+        Отказаться
+      </button>
     </Paper>
   )
 }

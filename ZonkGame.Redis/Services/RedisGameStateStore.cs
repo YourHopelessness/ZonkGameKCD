@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
+using System.Text.Json;
 using ZonkGame.DB.Enum;
 using ZonkGame.DB.Exceptions;
 using ZonkGame.DB.Repositories.Interfaces;
@@ -38,6 +39,29 @@ namespace ZonkGameRedis.Services
         /// <param name="gamesid"></param>
         /// <returns></returns>
         Task<List<Guid>> GetStoredGames(List<Guid> gamesid);
+
+        /// <summary>
+        /// Add events to the end of the history of the game
+        /// </summary>
+        /// <returns>How many events the game has now</returns>
+        Task<int> AppendEventsAsync(Guid gameId, List<GameEvent> events);
+
+        /// <summary>
+        /// Get the history of the game without the first events
+        /// </summary>
+        /// <param name="gameId">Identifier of the game</param>
+        /// <param name="after">How many events to skip</param>
+        Task<List<GameEvent>> GetEventsAsync(Guid gameId, int after);
+
+        /// <summary>
+        /// Remember that the player looks at the game now
+        /// </summary>
+        Task SetOnlineAsync(Guid gameId, Guid playerId);
+
+        /// <summary>
+        /// Whether the player has looked at the game recently
+        /// </summary>
+        Task<bool> IsOnlineAsync(Guid gameId, Guid playerId);
     }
 
     public class RedisGameStateStore(
@@ -47,6 +71,9 @@ namespace ZonkGameRedis.Services
         ILoggerFactory factory,
         IGameRepository repository) : IGameStateStore
     {
+        /// <summary>Longer than the client is silent while it shows a move of the opponent</summary>
+        private static readonly TimeSpan _onlineTime = TimeSpan.FromSeconds(30);
+
         private readonly ILogger<RedisGameStateStore> _logger = factory.CreateLogger<RedisGameStateStore>();
 
         /// <summary>
@@ -113,6 +140,43 @@ namespace ZonkGameRedis.Services
         public async Task DeleteGameStateAsync(Guid gameId)
         {
             await redisConnection.GetDatabase().KeyDeleteAsync(GetKey(gameId));
+            await redisConnection.GetDatabase().KeyDeleteAsync(GetEventsKey(gameId));
+        }
+
+        /// <inheritdoc />
+        public async Task<int> AppendEventsAsync(Guid gameId, List<GameEvent> events)
+        {
+            var database = redisConnection.GetDatabase();
+            var key = GetEventsKey(gameId);
+            if (events.Count == 0)
+                return (int)await database.ListLengthAsync(key);
+
+            RedisValue[] values = [.. events.Select(x => (RedisValue)JsonSerializer.Serialize(x))];
+            var count = await database.ListRightPushAsync(key, values);
+            await database.KeyExpireAsync(key, TimeSpan.FromDays(1));
+
+            return (int)count;
+        }
+
+        /// <inheritdoc />
+        public async Task<List<GameEvent>> GetEventsAsync(Guid gameId, int after)
+        {
+            var values = await redisConnection.GetDatabase().ListRangeAsync(GetEventsKey(gameId), after);
+
+            return [.. values.Select(x => JsonSerializer.Deserialize<GameEvent>(x.ToString())!)];
+        }
+
+        /// <inheritdoc />
+        public async Task SetOnlineAsync(Guid gameId, Guid playerId)
+        {
+            await redisConnection.GetDatabase()
+                .StringSetAsync(GetOnlineKey(gameId, playerId), "1", _onlineTime);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsOnlineAsync(Guid gameId, Guid playerId)
+        {
+            return await redisConnection.GetDatabase().KeyExistsAsync(GetOnlineKey(gameId, playerId));
         }
 
         /// <summary>
@@ -152,5 +216,9 @@ namespace ZonkGameRedis.Services
         }
 
         private static string GetKey(Guid gameId) => $"game:{gameId}";
+
+        private static string GetEventsKey(Guid gameId) => $"game:{gameId}:events";
+
+        private static string GetOnlineKey(Guid gameId, Guid playerId) => $"game:{gameId}:online:{playerId}";
     }
 }

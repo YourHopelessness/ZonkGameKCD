@@ -11,6 +11,7 @@ export type GameEventType =
   | 'TurnContinued'
   | 'TurnStopped'
   | 'TurnEnded'
+  | 'Surrendered'
   | 'GameOver'
 
 /** Scores are given after the event */
@@ -44,7 +45,22 @@ export interface PlayState {
   isGameOver: boolean
   winnerId: string | null
   isOpponentUnavailable: boolean
+  isOpponentPerson: boolean
+  isOpponentOnline: boolean
   events: GameEvent[]
+  /** How many events the whole game has */
+  eventCount: number
+}
+
+/** The same as InviteResponse on the server */
+export interface Invite {
+  inviteId: string
+  hostName: string
+  targetScore: number
+  isYours: boolean
+  isAccepted: boolean
+  /** Only for the players of the game */
+  gameId: string | null
 }
 
 export class ApiError extends Error {
@@ -57,6 +73,7 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'zonk.token'
+const NAME_KEY = 'zonk.name'
 let token = localStorage.getItem(TOKEN_KEY)
 
 export const hasToken = () => token !== null
@@ -119,8 +136,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return body as T
 }
 
-function play(method: 'GET' | 'POST', path: string, body?: object): Promise<PlayState> {
-  return request<PlayState>(`/Play/${path}`, {
+function play<T = PlayState>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {
+  return request<T>(`/Play/${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -137,6 +154,7 @@ export async function logIn(username: string, password: string) {
   })
   token = answer.access_token
   localStorage.setItem(TOKEN_KEY, token)
+  localStorage.setItem(NAME_KEY, username)
 }
 
 export async function signUp(username: string, email: string, password: string) {
@@ -149,8 +167,35 @@ export async function signUp(username: string, email: string, password: string) 
 
 export const newGame = (difficulty: number, targetScore: number) =>
   play('POST', 'NewGame', { difficulty, targetScore })
-export const getState = (gameId: string) => play('GET', `GetState?gameId=${gameId}`)
+/** With after the answer has the events that follow the first ones, without it there are no events */
+export const getState = (gameId: string, after?: number) =>
+  play('GET', `GetState?gameId=${gameId}${after === undefined ? '' : `&after=${after}`}`)
+export const surrender = (gameId: string) => play('POST', `Surrender?gameId=${gameId}`)
 export const resume = (gameId: string) => play('POST', `Resume?gameId=${gameId}`)
 export const selectDice = (gameId: string, dice: number[]) => play('POST', 'SelectDice', { gameId, dice })
 export const decide = (gameId: string, shouldContinue: boolean) =>
   play('POST', 'Decide', { gameId, shouldContinue })
+
+/** The other player sees this name */
+const getName = () => localStorage.getItem(NAME_KEY) ?? undefined
+
+/** Explains the refusals in the words of an invitation, not of a game */
+async function explain<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404)
+      throw new ApiError(404, 'Приглашение больше не действует')
+    if (error instanceof ApiError && error.status === 409)
+      throw new ApiError(409, 'По этому приглашению уже играют')
+    throw error
+  }
+}
+
+export const createInvite = (targetScore: number) =>
+  play<Invite>('POST', 'CreateInvite', { targetScore, playerName: getName() })
+export const getInvite = (inviteId: string) => explain(play<Invite>('GET', `GetInvite?inviteId=${inviteId}`))
+export const acceptInvite = (inviteId: string) =>
+  explain(play('POST', 'AcceptInvite', { inviteId, playerName: getName() }))
+export const cancelInvite = (inviteId: string) =>
+  explain(play<Invite>('POST', `CancelInvite?inviteId=${inviteId}`))

@@ -130,6 +130,26 @@ namespace ZonkGameCore.FSM
             IsGameOver = _state is GameOverState;
         }
 
+        /// <summary>
+        /// Ends the game at any moment, the opponent of the player wins whatever the score is
+        /// </summary>
+        /// <param name="playerId">The player who gives up</param>
+        /// <returns>The winner</returns>
+        public async Task<PlayerState> SurrenderAsync(Guid playerId)
+        {
+            if (IsGameOver || !_isGameStarted)
+                throw new InvalidOperationException("The game is not started or already finished");
+
+            var winner = GameContext.Players.First(p => p.PlayerId != playerId);
+            TransitionTo<GameOverState>();
+            SetGameOver();
+            winner.IsWinner = true;
+
+            await Observer.EndGame(winner.PlayerId, winner.PlayerName, winner.TotalScore);
+
+            return winner;
+        }
+
         public string GetStateName() => _state.GetStateName();
 
         /// <summary>Type of the state that the next step will handle</summary>

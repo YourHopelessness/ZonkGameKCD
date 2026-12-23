@@ -47,6 +47,21 @@ namespace ZonkGameCore.FSM
             }
         }
 
+        /// <summary>
+        /// Ends the game because the player gives up
+        /// </summary>
+        public static async Task<List<GameEvent>> SurrenderAsync(ZonkStateMachine fsm, Guid playerId)
+        {
+            var loser = fsm.GameContext.Players.First(p => p.PlayerId == playerId);
+            var winner = await fsm.SurrenderAsync(playerId);
+
+            return
+            [
+                CreateEvent(GameEventType.Surrendered, loser),
+                CreateEvent(GameEventType.GameOver, winner)
+            ];
+        }
+
         private static void AddEvents(
             ZonkStateMachine fsm, Type handledState, PlayerState player, List<GameEvent> events)
         {
